@@ -104,10 +104,10 @@
 .map-col:has(.mt-vlimit:not(:empty)) .mt-stack.with-vbar { inset-block-end: calc(var(--vbar-bottom) + var(--vbar-h) + var(--lh-sm) + var(--space-4)); }
 
 /* ===== שלב 6ג: אשכול הכפתורים העליון, הסרגל האנכי מתחת לכפתור "כלי מפה", ותפריטים צמודים ===== */
-.map-col { --map-search-w: 360px; --mt-bar-start: min(calc(var(--space-4) + var(--map-search-w) + var(--space-4) + 1px + var(--space-2) + 1px + var(--control-h) + var(--space-1) - var(--space-2)), calc(100cqw - 56px - var(--space-2) - var(--mt-panel-w) - var(--space-4))); }
+.map-col { --map-search-w: 360px; --mt-bar-start: min(calc(var(--space-4) + var(--map-search-w) + var(--space-4) + 1px + var(--control-h) + var(--space-1) - var(--space-2)), calc(100cqw - 56px - var(--space-2) - var(--mt-panel-w) - var(--space-4))); }
 .map-col .map-search { width: var(--map-search-w); flex: 0 1 var(--map-search-w); min-width: 0; }
-.mt-cluster { flex: none; display: flex; align-items: center; gap: var(--space-2); pointer-events: auto; }
-.mt-cluster-box { display: flex; gap: var(--space-1); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-pop); }
+/* שלב 6ה: בלי קו מפריד, ומסגרת זהה לזו של שדה החיפוש (1px, --border) */
+.mt-cluster { flex: none; display: flex; gap: var(--space-1); pointer-events: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-pop); }
 .mt-sep { flex: none; width: 1px; height: var(--space-5); background: var(--border-strong); }
 .mt-barwrap { position: absolute; z-index: var(--z-map-ui); inset-block: calc(var(--space-4) + var(--control-h) + var(--space-2)) 88px; inset-inline-start: var(--mt-bar-start); display: flex; align-items: flex-start; pointer-events: none; }
 .mt-barwrap.with-vbar { inset-block-end: calc(var(--vbar-bottom) + var(--vbar-h) + var(--space-2)); }

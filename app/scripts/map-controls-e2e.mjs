@@ -36,7 +36,35 @@ for (const w of widths) {
   assert.deepEqual([...new Set([items.mode, items.tools, items.guide].map((r) => `${r.w}x${r.h}`))], ['40x40'], `[${w}] גודל כפתורים`);
   assert.ok(items.search.w > 3 * items.mode.w, `[${w}] החיפוש אינו הרחב ביותר`);
   assert.ok(await page.$$eval('.mt-cluster button, .mt-bar button', (l) => l.every((b) => b.classList.contains('ib'))), `[${w}] כפתור שאינו IconButton`);
-  assert.ok(await rect('.mt-cluster .mt-sep'), `[${w}] אין מפריד`);
+  // 6ה: בלי קו מפריד; מסגרת האשכול זהה למסגרת החיפוש; ניגודיות אייקונים וטבעת פוקוס לפחות 3:1
+  assert.equal(await page.$('.mt-cluster .mt-sep'), null, `[${w}] נשאר מפריד`);
+  const frame = (s) => page.$eval(s, (e) => { const c = getComputedStyle(e); return [c.borderTopWidth, c.borderTopStyle, c.borderTopColor, c.borderTopLeftRadius]; });
+  assert.deepEqual(await frame('.mt-cluster'), await frame('.map-search'), `[${w}] מסגרת שונה`);
+  const contrast = (sel) => page.evaluate((s) => {
+    const rgba = (v) => { const n = v.match(/[\d.]+/g).map(Number); return [n[0], n[1], n[2], n[3] ?? 1]; };
+    const over = (top, under) => under.map((u, i) => (i < 3 ? top[i] * top[3] + u * (1 - top[3]) : 1));
+    const lum = (c) => c.slice(0, 3).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return Math.round(((x + 0.05) / (y + 0.05)) * 100) / 100; };
+    const e = document.querySelector(s); const c = getComputedStyle(e);
+    const bg = over(rgba(c.backgroundColor), rgba(getComputedStyle(e.closest('.mt-cluster')).backgroundColor));
+    return { icon: ratio(rgba(getComputedStyle(e.querySelector('svg')).color), bg), ring: c.outlineStyle === 'none' ? null : ratio(rgba(c.outlineColor), bg), ringW: c.outlineWidth };
+  }, sel);
+  const measured = {};
+  for (const k of ['mode', 'tools', 'guide']) {
+    const sel = `[data-cluster=${k}]`;
+    await page.mouse.move(5, 500); await page.evaluate(() => document.activeElement.blur()); await sleep(150);
+    const rest = await contrast(sel);
+    await page.hover(sel); await sleep(150);
+    const hover = await contrast(sel);
+    await page.mouse.move(5, 500);
+    await page.keyboard.press('Shift'); await page.$eval(sel, (e) => e.focus({ focusVisible: true })); await sleep(150);
+    const focus = await contrast(sel);
+    if (k === 'mode') await shot('01b-cluster-focus');
+    measured[k] = { rest: rest.icon, hover: hover.icon, ring: focus.ring, ringW: focus.ringW };
+    assert.ok(rest.icon >= 3 && hover.icon >= 3 && focus.ring >= 3, `[${w}] ניגודיות ${k}: ${JSON.stringify(measured[k])}`);
+  }
+  console.log('contrast', JSON.stringify(measured));
+  await page.evaluate(() => document.activeElement.blur()); await page.mouse.move(5, 500);
   assert.equal(await page.$eval('[data-cluster=guide]', (e) => e.getAttribute('aria-pressed')), null, `[${w}] למדריך מצב לחוץ`);
   // סרגל אנכי: פתוח כברירת מחדל, מעוגן מתחת לכפתור, והכפתור לחוץ
   const bar = await rect('.mt-bar');

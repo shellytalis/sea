@@ -51,12 +51,9 @@ function ModeButton() {
 export default function MapCluster({ toolsOpen, onToggleTools }) {
   return (
     <div className="mt-cluster" role="group" aria-label="פקדי מפה">
-      <span className="mt-sep" aria-hidden="true" />
-      <div className="mt-cluster-box">
       <ModeButton />
       <IconButton icon={Wrench} label="כלי מפה" data-cluster="tools" pressed={toolsOpen} onClick={onToggleTools} />
       <IconButton icon={CircleHelp} label="מדריך משתמש של המפה" tooltip="מדריך משתמש של המפה (בקרוב)" data-cluster="guide" />
-      </div>
     </div>
   );
 }

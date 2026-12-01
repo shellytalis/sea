@@ -22,6 +22,9 @@ import { RelationKind, RelationLegend, StrengthMeter } from '../components/Relat
 import RelationsSection from '../components/RelationsSection';
 import { SnapshotBody } from '../components/SnapshotCard';
 import ActivityDot from '../components/map-tools/ActivityDot';
+import IconButton from '../ui/IconButton';
+import ToolOverflow from '../components/map-tools/ToolOverflow';
+import { splitTools } from '../map/toolOverflow';
 import ActivityIcon from '../components/map-tools/ActivityIcon';
 import { formatCoordinate, parseCoordinate, parseCoordinateList } from '../area/coords';
 import { collectFacts } from '../snapshot/collect';
@@ -45,6 +48,8 @@ const GROUPED = [
 ];
 
 const c13 = getCompany('c13');
+const OVERFLOW_DEMO = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז'].map((n) => ({ id: n, label: `כלי עתידי ${n}`, icon: Target }));
+
 // שלב 5ג: דוגמאות קלט לפורמטים של הזנה ידנית. הערכים מחושבים בפועל מ-area/coords.js
 const COORD_EXAMPLES = [
   ['35.512', 'lon', 'מעלות עשרוניות'], ['35.512 N', 'lat', 'עם אות כיוון'], ['-23.874', 'lat', 'עם סימן'], ['23.874 W', 'lon', 'אות כיוון (W = שלילי)'],
@@ -356,9 +361,9 @@ export default function DesignPage() {
           <p className="ds-note">שתי משפחות, מצב יחיד <bdi dir="ltr">{'{ family, id, vesselId? }'}</bdi> ופאנל אחד בכל רגע. זום וסרגל הכלים הכללי על אותו ציר (קצה 16px, רוחב 56px), סרגל הכלים מ-96px מלמעלה, פריט 64px קבוע. סרגל כלי שיט רק כשכלי נבחר, בצד הנגדי למקרא. פאנל 320px: גובה מרבי עד 88px מתחתית המפה (פנוי לסרגל כלי שיט), גוף עם גלילה פנימית ושורת פעולות דביקה.</p>
           <div className="ds-row" style={{ alignItems: 'flex-start', gap: 24, flexWrap: 'wrap' }}>
             <nav className="mt-bar" aria-label="כלי מפה (דוגמה)">
-              <button type="button" className="mt-tool active"><Ruler size={20} aria-hidden="true" /><span className="mt-tool-label">מרחק</span></button>
-              <button type="button" className="mt-tool"><Hexagon size={20} aria-hidden="true" /><span className="mt-tool-label">רדיוס חופשי</span></button>
-              <button type="button" className="mt-tool"><Mountain size={20} aria-hidden="true" /><span className="mt-tool-label">גובה</span></button>
+              <IconButton icon={Ruler} label="מרחק" caption="מרחק" className="mt-tool" pressed />
+              <IconButton icon={Hexagon} label="רדיוס חופשי" caption="רדיוס חופשי" className="mt-tool" pressed={false} />
+              <IconButton icon={Mountain} label="גובה" caption="גובה" className="mt-tool" pressed={false} />
             </nav>
             <section className="mt-vbar" style={{ position: 'static', maxWidth: 'none' }} aria-label="סרגל כלי שיט (דוגמה)">
               <div className="mt-vrow">
@@ -368,11 +373,12 @@ export default function DesignPage() {
               </div>
               <div className="mt-vrow">
                 <div className="mt-vtools">
-                  <span className="mt-vtool active on on"><Target size={20} aria-hidden="true" /><span>מעגלי קרבה</span><span className="mt-ondot" aria-hidden="true" /></span>
-                  <span className="mt-vtool"><Route size={20} aria-hidden="true" /><span>מסלול</span></span>
-                  <span className="mt-vtool"><Navigation size={20} aria-hidden="true" /><span>חישוב הגעה</span></span>
+                  <IconButton icon={Target} label="מעגלי קרבה" pressed />
+                  <IconButton icon={Route} label="מסלול" pressed="mixed" tooltip="מסלול (פעיל בחלק מהכלים)" />
+                  <IconButton icon={Navigation} label="חישוב הגעה" pressed={false} />
                 </div>
-                <span className="mt-vclose"><X size={16} aria-hidden="true" /></span>
+                <span className="mt-sep" aria-hidden="true" />
+                <IconButton icon={X} label="נקה את הסט" />
               </div>
             </section>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -389,6 +395,26 @@ export default function DesignPage() {
           </div>
           <div className="ds-row" style={{ gap: 8, marginTop: 16 }} aria-label="צבעי כלים בסט">{[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => <span key={i} className={'mt-swatch vi-' + i} />)}</div>
           <p className="ds-note">קריאה: ערך 16/600 ואחריו יחידה 12 משנית, בתוך bdi ltr ("716.92 NM"); משך בעברית בלי אפסים. בקרת יחידות אחת (select 32px) בכותרת הפאנל. תיבת סימון של מערכת העיצוב (16px, מסגרת 2px). סט כלי שיט: עד 10 כלים בזיכרון האפליקציה (לא ב-URL); בורר כלים (שלב 6ב): שורה ראשונה "כל הכלים" (הכלים חלים על כל הסט, מסומנת "נבחר"), ואחריה כלי הסט בלבד: ריבוע צבע, שם, IMO ו-×, בלי מספרים, בלי ✓ ובלי הוספה מתוך הבורר; בכותרת הבורר ריבוע צבע, שם וחץ; הכלי הפעיל ברקע, בפס בקצה ההתחלה וב-aria-current; בסט מלא ניסיון להוסיף מציג באזור הכלים "אפשר לבחור עד 10 כלים. הסירי כלי כדי להוסיף" (aria-live, בלי toast); טווח תאריכים למסלול; מעגלי קרבה, מסלול והגעה הם שכבות מקבילות (הפעיל באטימות מלאה, האחרים 70%). צבעים (Dark): <bdi dir="ltr">--map-draw #4dd3ff</bdi>, <bdi dir="ltr">--map-vessel-1..10</bdi> (הקצאה: הפנוי הנמוך ביותר; משתחרר בהסרה), ובנוסף שם הכלי תמיד לצד הצבע, תווית שם במפה ודפוס קו לכל כלי, הילה <bdi dir="ltr">--map-halo</bdi> 3px, ידית 8px לבנה עם טבעת accent. קרבה ידועה לצבעי החומרה ולפעילויות: ראו DESIGN.md. Light: TODO.</p>
+        </section>
+
+        <section>
+          <h2>כפתור אייקון ופקדי מפה (שלב 6ג)<SpecNote tag>הצעה</SpecNote></h2>
+          <p className="entity-note">רכיב אחד לכל כפתורי האייקון (<bdi dir="ltr">ui/IconButton</bdi>): בסרגל כלי השיט, באשכול העליון ובסרגל האנכי. מצבים: רגיל (שקוף), ריחוף (מסגרת עדינה), פוקוס מקלדת (טבעת), לחוץ (רקע <bdi dir="ltr">--accent-bg</bdi> וקו קצר מתחת לאייקון, <bdi dir="ltr">aria-pressed</bdi>), חלקי (<bdi dir="ltr">mixed</bdi>, קו מקווקו) ומושבת (<bdi dir="ltr">aria-disabled</bdi>, ניגודיות מופחתת וטולטיפ עם הסיבה). בלי תווית: <bdi dir="ltr">aria-label</bdi> וטולטיפ בריחוף ובפוקוס אחרי 250ms.</p>
+          <div className="ds-row" style={{ gap: 12, alignItems: 'center' }}>
+            <IconButton icon={Target} label="רגיל" />
+            <IconButton icon={Route} label="לחוץ" pressed />
+            <IconButton icon={Route} label="חלקי" pressed="mixed" />
+            <IconButton icon={Navigation} label="מושבת" disabled disabledReason="מושבת: אין יעד" />
+          </div>
+          <ul className="plain-list bulleted">
+            <li><strong>אשכול עליון:</strong> מימין לשמאל: חיפוש (הרחב ביותר), מפריד, "מצב", "כלי מפה", "מדריך". כולם 40px. <strong>משוריין:</strong> "מצב" (עכשיו / סליידר; פקד segmented צמוד, בחירה סוגרת ומחליפה את האייקון, בלי התנהגות) ו"מדריך" (בלי פעולה). "כלי מפה" לחוץ כשהסרגל האנכי פתוח; הסרגל מעוגן מתחתיו, עם אייקון ותווית.</li>
+            <li><strong>סרגל כלי השיט:</strong> אייקונים בלבד, עד 5 גלויים והשאר בתפריט "⋯" (<bdi dir="ltr">aria-haspopup</bdi>; מוצג רק כשיש עודפים), ו-× מופרד בקו אנכי. הפס העליון (3px) בצבע הכלי הפעיל (<bdi dir="ltr">--map-vessel-N</bdi>), ובמצב "כל הכלים" ניטרלי (<bdi dir="ltr">--map-panel-accent-neutral</bdi>). אין מסגרת סביב הבורר.</li>
+          </ul>
+          <div className="ds-row" style={{ gap: 12, alignItems: 'center', marginTop: 48 }}>
+            <span>דוגמת "⋯" עם 7 כלים:</span>
+            {splitTools(OVERFLOW_DEMO).visible.map((t) => <IconButton key={t.id} icon={t.icon} label={t.label} />)}
+            <ToolOverflow items={splitTools(OVERFLOW_DEMO).overflow} onPick={() => {}} />
+          </div>
         </section>
 
         <section>

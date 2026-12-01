@@ -314,3 +314,21 @@
 .ui-check input[type=checkbox]:checked::after { content: ''; width: 4px; height: 8px; border: solid var(--on-accent); border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
 .ui-check input[type=checkbox]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .ui-check input[type=checkbox]:disabled { border-color: var(--border); }
+
+/* ===== כפתור אייקון משותף (IconButton, שלב 6ג) ===== */
+.ib { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--control-h); height: var(--control-h); padding: 0; background: transparent; border: 1px solid transparent; border-radius: var(--radius-md); color: var(--text-secondary); cursor: pointer; }
+.ib:hover:not([aria-disabled='true']) { border-color: var(--border-strong); color: var(--text-primary); }
+.ib:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.ib[aria-expanded='true'] { background: var(--surface-raised); color: var(--text-primary); }
+.ib[aria-pressed='true'], .ib[aria-pressed='mixed'] { background: var(--accent-bg); color: var(--text-primary); }
+.ib[aria-pressed='true']::after, .ib[aria-pressed='mixed']::after { content: ''; position: absolute; inset-block-end: 3px; inset-inline-start: calc(50% - var(--space-2)); width: var(--space-4); border-bottom: 2px solid currentColor; }
+.ib[aria-pressed='mixed']::after { border-bottom-style: dashed; }
+.ib[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
+.ib.captioned { width: 100%; height: 64px; min-height: 64px; flex-direction: column; gap: var(--space-1); padding: var(--space-1) 0; border-radius: 0; font-size: var(--fs-xs); line-height: var(--lh-xs); text-align: center; }
+.ib-tip { position: absolute; z-index: var(--z-tooltip); inset-inline-start: 50%; transform: translateX(50%); height: var(--space-5); display: inline-flex; align-items: center; padding: 0 var(--space-2); background: var(--surface-raised); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); color: var(--text-primary); font-size: var(--fs-xs); line-height: var(--lh-xs); font-weight: 400; white-space: nowrap; pointer-events: none; visibility: hidden; opacity: 0; transition: opacity 80ms, visibility 80ms; }
+.ib-tip.bottom { inset-block-start: calc(100% + var(--space-1)); }
+.ib-tip.top { inset-block-end: calc(100% + var(--space-1)); }
+.ib-tip.start { inset-inline-start: 0; transform: none; }
+.ib-tip.end { inset-inline-start: auto; inset-inline-end: 0; transform: none; }
+.ib:hover > .ib-tip, .ib:focus-visible > .ib-tip { visibility: visible; opacity: 1; transition-delay: 250ms; }
+.ib[aria-expanded='true'] > .ib-tip { display: none; }

@@ -86,6 +86,8 @@
   --map-vessel-9: #fbcfe8;
   --map-vessel-10: #2dd4bf;
   --map-vessel: var(--map-vessel-1);
+  /* שלב 6ג: הפס העליון של סרגל כלי השיט כשאין כלי פעיל או ב"כל הכלים": אפור-כחלחל מפלטת המסגרות, לא מגווני הכלים */
+  --map-panel-accent-neutral: var(--border-strong);
   --map-halo: #0b1220;
   --map-handle: #ffffff;
   /* ניתוח אזור: כל נקודות האירועים בצבע אחד, המבטא הכחול (BR-06). אסור צבעי חומרה */

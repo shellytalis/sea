@@ -2,6 +2,9 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, Hexagon, Layers, Mountain, Navigation, Radius, Route, Ruler, ScanSearch, Target, Timer, X } from 'lucide-react';
 import Button from '../../ui/Button';
 import { Ltr, Mono, Num } from '../../ui/Ltr';
+import IconButton from '../../ui/IconButton';
+import ToolOverflow from './ToolOverflow';
+import { splitTools } from '../../map/toolOverflow';
 import VesselTag from '../../ui/VesselTag';
 import { MAX_VESSELS } from '../../state/vesselColors';
 import { PRESETS, combine, fmtDayYear, fmtTime, monthCells, rangeLabel, startOfDay, validateRange } from '../../map/range';
@@ -23,29 +26,17 @@ export const VESSEL_TOOLS = [
   { id: 'arrival', label: 'חישוב הגעה', icon: Navigation },
 ];
 
-/** סרגל כלים כלליים, אנכי בקצה ה-end של המפה. תוויות גלויות, בלי tooltip. */
+/** סרגל כלים כלליים, אנכי, מעוגן מתחת לכפתור "כלי מפה" שבאשכול העליון. אייקון ותווית גלויה (IconButton עם caption). */
 export function GeneralToolbar({ active, onPick, canClear, onClear }) {
   return (
     <nav className="mt-bar" aria-label="כלי מפה">
-      {GENERAL_TOOLS.map((t) => {
-        const Icon = t.icon;
-        return (
-          <button key={t.id} type="button" className={`mt-tool${active === t.id ? ' active' : ''}`} aria-pressed={active === t.id} onClick={() => onPick(t.id)}>
-            <Icon size={20} aria-hidden="true" />
-            <span className="mt-tool-label">{t.label}</span>
-          </button>
-        );
-      })}
-      {canClear && (
-        <button type="button" className="mt-tool mt-clear" onClick={onClear}>
-          <X size={20} aria-hidden="true" />
-          <span className="mt-tool-label">נקה הכול</span>
-        </button>
-      )}
+      {GENERAL_TOOLS.map((t) => (
+        <IconButton key={t.id} icon={t.icon} label={t.label} caption={t.label} className="mt-tool" pressed={active === t.id} onClick={() => onPick(t.id)} />
+      ))}
+      {canClear && <IconButton icon={X} label="נקה הכול" caption="נקה הכול" className="mt-tool mt-clear" onClick={onClear} />}
     </nav>
   );
 }
-
 const LIMIT_TEXT = `אפשר לבחור עד ${MAX_VESSELS} כלים. הסירי כלי כדי להוסיף`;
 
 /**
@@ -218,8 +209,12 @@ export function RangePopover({ range, onApply, onCancel, presets = PRESETS, maxD
  */
 export function VesselBar({ vessels, activeId, colors, mode, limitHit, onSelectAll, onFocus, onRemove, onClear, range, onRange, toolStates, openTool, onTool }) {
   const [pop, setPop] = useState(null);
+  const activeVi = vessels.some((v) => v.id === activeId) ? colors[activeId] ?? 0 : null;
+  const { visible, overflow } = splitTools(VESSEL_TOOLS);
+  const pressedOf = (s) => (s === 'on' ? true : s === 'part' ? 'mixed' : false);
   return (
-    <section className="mt-vbar" aria-label="סט כלי שיט וכלים">
+    // הפס העליון בצבע הכלי הפעיל (vi-N); "כל הכלים" או בלי כלי פעיל: ניטרלי (--map-panel-accent-neutral)
+    <section className={`mt-vbar${mode === 'single' && activeVi != null ? ` vi-${activeVi}` : ''}`} aria-label="סט כלי שיט וכלים">
       <div className="mt-vrow">
         <VesselPicker vessels={vessels} activeId={activeId} colors={colors} mode={mode}
           onSelectAll={onSelectAll} onFocus={onFocus} onRemove={onRemove} onClear={onClear} />
@@ -234,22 +229,14 @@ export function VesselBar({ vessels, activeId, colors, mode, limitHit, onSelectA
       </div>
       <div className="mt-vrow">
         <div className="mt-vtools">
-          {VESSEL_TOOLS.map((t) => {
-            const Icon = t.icon;
-            const st = toolStates[t.id];
-            return (
-              <button key={t.id} type="button" className={`mt-vtool${openTool === t.id ? ' active' : ''}${st !== 'off' ? ` on ${st}` : ''}`} aria-pressed={st === 'on'}
-                aria-label={`${t.label}${st === 'on' ? ', פעיל' : st === 'part' ? ', פעיל בחלק מהכלים' : ''}`} onClick={() => onTool(t.id)}>
-                <Icon size={20} aria-hidden="true" />
-                <span>{t.label}</span>
-                {st !== 'off' && <span className="mt-ondot" aria-hidden="true" />}
-              </button>
-            );
-          })}
+          {visible.map((t) => (
+            <IconButton key={t.id} icon={t.icon} label={t.label} className={`mt-vtool${openTool === t.id ? ' active' : ''}`} pressed={pressedOf(toolStates[t.id])}
+              tooltip={toolStates[t.id] === 'part' ? `${t.label} (פעיל בחלק מהכלים)` : t.label} onClick={() => onTool(t.id)} />
+          ))}
+          <ToolOverflow items={overflow.map((t) => ({ ...t, pressed: pressedOf(toolStates[t.id]) }))} onPick={onTool} />
         </div>
-        <button type="button" className="mt-vclose" aria-label="נקה את הסט" onClick={onClear}>
-          <X size={16} aria-hidden="true" />
-        </button>
+        <span className="mt-sep mt-vclose-sep" aria-hidden="true" />
+        <IconButton icon={X} label="נקה את הסט" className="mt-vclose" onClick={onClear} />
       </div>
       {/* מגבלת 10: הודעת טקסט קבועה בתוך אזור הכלים (לא toast ולא על המפה), מוכרזת */}
       <p className="mt-vlimit" role="status" aria-live="polite">{limitHit ? LIMIT_TEXT : ''}</p>

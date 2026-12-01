@@ -4,7 +4,7 @@
 .mt-stack.with-vbar { inset-block-end: calc(var(--vbar-bottom) + var(--vbar-h) + var(--space-2)); }
 .mt-bar { max-height: 100%; overflow-y: auto; scrollbar-width: thin; }
 
-.mt-vbar { align-items: stretch; position: absolute; z-index: 6; inset-block-end: var(--vbar-bottom); inset-inline-end: calc(var(--space-4) + 56px + var(--space-2)); width: 520px; max-width: calc(100cqw - 80px - 302px); height: auto; min-height: var(--vbar-h); box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2); background: var(--surface); border: 1px solid var(--border-strong); border-top: 2px solid var(--map-vessel-1); border-radius: var(--radius-md); box-shadow: var(--shadow-raised); }
+.mt-vbar { align-items: stretch; position: absolute; z-index: 6; inset-block-end: var(--vbar-bottom); inset-inline-end: var(--space-4); width: 520px; max-width: calc(100cqw - var(--space-4) - 302px); height: auto; min-height: var(--vbar-h); box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2); background: var(--surface); border: 1px solid var(--border-strong); border-top: 3px solid var(--vi, var(--map-panel-accent-neutral)); border-radius: var(--radius-md); box-shadow: var(--shadow-raised); }
 .mt-vrow { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .mt-vrow .mt-vtools { flex: 1; min-width: 0; }
 
@@ -20,8 +20,7 @@
 
 /* dropdown הסט */
 .mt-setdd { position: relative; flex: 1; min-width: 0; }
-.mt-setbtn { width: 100%; height: var(--control-h-sm); display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-2); background: var(--surface-raised); border: 1px solid var(--border-strong); border-radius: var(--radius-md); color: var(--text-primary); text-align: start; }
-.mt-setbtn:hover { border-color: var(--text-secondary); }
+.mt-setbtn { width: 100%; height: var(--control-h-sm); display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-2); background: var(--surface-raised); border: 0; border-radius: var(--radius-md); color: var(--text-primary); text-align: start; }
 .mt-setname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-md); font-weight: 600; text-align: start; }
 .mt-setbtn svg:last-child { flex: none; color: var(--text-secondary); }
 .mt-vpop { position: absolute; z-index: var(--z-popover); inset-block-end: calc(100% + var(--space-2)); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-pop); }
@@ -67,11 +66,6 @@
 
 /* שכבות כלי שיט: נקודת "פעיל" */
 .mt-vtools { display: flex; gap: var(--space-1); }
-.mt-vtool { position: relative; }
-.mt-ondot { position: absolute; inset-block-start: 5px; inset-inline-start: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-text); }
-.mt-vtool.part .mt-ondot { background: none; box-shadow: inset 0 0 0 1.5px var(--accent-text); }
-.mt-vtool.active { box-shadow: inset 0 -2px 0 var(--accent-text); }
-.mt-vclose { margin-inline-start: auto; flex: none; }
 
 /* פאנלים: אקורדיון כלים בטווח, טבלאות, טווח */
 .mt-acc h3 { margin: 0 0 var(--space-1); font-size: var(--fs-xs); line-height: var(--lh-xs); font-weight: 600; color: var(--text-secondary); }
@@ -110,3 +104,25 @@
 .mt-vlimit:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; } /* אזור ה-aria-live קיים תמיד, ולא תופס מקום כשהוא ריק */
 /* כשההודעה מוצגת הסרגל גבוה יותר: הפאנלים נעצרים מעליו */
 .map-col:has(.mt-vlimit:not(:empty)) .mt-stack.with-vbar { inset-block-end: calc(var(--vbar-bottom) + var(--vbar-h) + var(--lh-sm) + var(--space-4)); }
+
+/* ===== שלב 6ג: אשכול הכפתורים העליון, הסרגל האנכי מתחת לכפתור "כלי מפה", ותפריטים צמודים ===== */
+.map-col { --map-search-w: 360px; --mt-bar-start: min(calc(var(--space-4) + var(--map-search-w) + var(--space-4) + 1px + var(--space-2) + 1px + var(--control-h) + var(--space-1) - var(--space-2)), calc(100cqw - 56px - var(--space-2) - var(--mt-panel-w) - var(--space-4))); }
+.map-col .map-search { width: var(--map-search-w); flex: 0 1 var(--map-search-w); min-width: 0; }
+.mt-cluster { flex: none; display: flex; align-items: center; gap: var(--space-2); pointer-events: auto; }
+.mt-cluster-box { display: flex; gap: var(--space-1); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-pop); }
+.mt-sep { flex: none; width: 1px; height: var(--space-5); background: var(--border-strong); }
+.mt-barwrap { position: absolute; z-index: var(--z-map-ui); inset-block: calc(var(--space-4) + var(--control-h) + var(--space-2)) 88px; inset-inline-start: var(--mt-bar-start); display: flex; align-items: flex-start; pointer-events: none; }
+.mt-barwrap.with-vbar { inset-block-end: calc(var(--vbar-bottom) + var(--vbar-h) + var(--space-2)); }
+.map-col:has(.mt-vlimit:not(:empty)) .mt-barwrap.with-vbar { inset-block-end: calc(var(--vbar-bottom) + var(--vbar-h) + var(--lh-sm) + var(--space-4)); }
+/* הפאנל נשאר בקצה ה-end; כשהמפה צרה הוא מצטמצם כדי לא לכסות את הסרגל (לא פחות מ-320px) */
+.map-col:has(.mt-barwrap) .mt-panel { max-width: max(var(--mt-panel-w), calc(100cqw - var(--mt-bar-start) - 56px - var(--space-4) - var(--space-2))); }
+.mt-bar .mt-tool + .mt-tool { border-top: 1px solid var(--border); }
+.mt-bar .mt-clear { border-top-color: var(--border-strong); }
+.mt-popmenu { position: absolute; z-index: var(--z-popover); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-pop); }
+.mt-mode, .mt-more { position: relative; display: inline-flex; }
+.mt-seg.mt-modepop { inset-block-start: calc(100% + var(--space-1)); inset-inline-start: 0; grid-template-columns: repeat(2, auto); width: max-content; }
+.mt-modepop button { display: inline-flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-3); font-size: var(--fs-sm); }
+.mt-moremenu { inset-block-end: calc(100% + var(--space-1)); inset-inline-end: 0; display: grid; min-width: 160px; padding: var(--space-1); }
+.mt-menuitem { display: flex; align-items: center; gap: var(--space-2); height: var(--control-h-sm); padding: 0 var(--space-2); background: none; border: 0; border-radius: var(--radius-sm); color: var(--text-primary); font-size: var(--fs-sm); text-align: start; white-space: nowrap; }
+.mt-menuitem:hover, .mt-menuitem:focus-visible { background: var(--surface-raised); }
+.mt-menuitem[aria-checked='true'] { background: var(--accent-bg); }

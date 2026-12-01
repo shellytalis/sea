@@ -21,6 +21,7 @@ import ActivityIcon from './ActivityIcon';
 import AreaEventCard from './AreaEventCard';
 import AreaPanel from './AreaPanel';
 import { GeneralToolbar, VesselBar } from './Toolbars';
+import MapCluster from './MapCluster';
 import { ArrivalPanel, GeneralPanel, ProximityPanel, RoutePanel } from './ToolPanel';
 
 const MAX_SAVED = 5;
@@ -70,6 +71,7 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
   const [unit, setUnit] = useUnit();
   const [areaNotice, setAreaNotice] = useState(''); // הודעה קצרה בחקירת שטח (פוליגון חוצה את עצמו, פחות מ-3 קודקודים)
   const [zoom, setZoom] = useState(5);
+  const [toolsOpen, setToolsOpen] = useState(true); // הסרגל האנכי: פתוח כברירת מחדל (כמו לפני שלב 6ג)
   // חקירת שטח (שלב 5ג): רשימת נקודות אחת משותפת לדקירה ולהזנה ידנית. הפוליגון והטיוטה נגזרים ממנה; הניתוח רץ רק מ-ts.applied
   const [ts, tdispatch] = useReducer(terrainReducer, undefined, initialTerrainState);
   const [inputMode, setInputMode] = useState('click'); // 'click' (דקירה במפה) | 'manual' (הזנה ידנית)
@@ -257,7 +259,7 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
         return;
       }
       if (e.key === 'Escape') {
-        if (document.querySelector('[role=listbox], [role=dialog].mt-vpop')) return;
+        if (document.querySelector('[role=listbox], [role=dialog].mt-vpop, .mt-popmenu')) return; // תפריט/בורר פתוח מטפל ב-Esc בעצמו
         e.preventDefault();
         e.stopImmediatePropagation();
         // כרטיס אירוע פתוח נסגר ראשון, והכלי נשאר פעיל
@@ -469,6 +471,7 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
     <>
       <div className="mt-row">
         {children}
+        <MapCluster toolsOpen={toolsOpen} onToggleTools={() => setToolsOpen((v) => !v)} />
         {hint && (
           <div className="mt-hint" role="status">
             <span className="mt-hint-long">{hint[0]}</span>
@@ -476,11 +479,13 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
           </div>
         )}
       </div>
-      <div className={`mt-stack${hasSet ? ' with-vbar' : ''}`}>
-        {panel}
-        <GeneralToolbar active={tool?.family === 'general' ? tool.id : null} onPick={pickGeneral}
-          canClear={items.length > 0 || !!draft || !!terrainItem} onClear={() => { setItems([]); setDraft(null); tdispatch({ type: 'reset' }); setCursor(null); setSelId(null); setAreaNotice(''); }} />
-      </div>
+      {toolsOpen && (
+        <div className={`mt-barwrap${hasSet ? ' with-vbar' : ''}`}>
+          <GeneralToolbar active={tool?.family === 'general' ? tool.id : null} onPick={pickGeneral}
+            canClear={items.length > 0 || !!draft || !!terrainItem} onClear={() => { setItems([]); setDraft(null); tdispatch({ type: 'reset' }); setCursor(null); setSelId(null); setAreaNotice(''); }} />
+        </div>
+      )}
+      <div className={`mt-stack${hasSet ? ' with-vbar' : ''}`}>{panel}</div>
       {selEvent && <AreaEventCard map={map} event={selEvent} unit={unit} now={Date.now()} onClose={() => analysis.setSelId(null)} />}
       {hasSet && (
         <VesselBar vessels={setVessels} activeId={activeId} colors={colors} mode={mode} limitHit={vs.state.limitHit}

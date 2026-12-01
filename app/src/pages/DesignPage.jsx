@@ -367,8 +367,8 @@ export default function DesignPage() {
             </nav>
             <section className="mt-vbar" style={{ position: 'static', maxWidth: 'none' }} aria-label="סרגל כלי שיט (דוגמה)">
               <div className="mt-vrow">
-                <span className="mt-setdd"><span className="mt-setbtn"><span className="mt-setname" dir="ltr">GULF PIONEER</span><span className="mt-swatch vi-0" aria-hidden="true" /><ChevronDown size={16} aria-hidden="true" /></span></span>
-                <span className="mt-setdd"><span className="mt-setbtn"><Layers size={16} aria-hidden="true" /><span className="mt-setname">כל הכלים</span><ChevronDown size={16} aria-hidden="true" /></span></span>
+                <span className="mt-setdd"><span className="mt-setbtn" dir="ltr"><span className="mt-swatch vi-0" aria-hidden="true" /><span className="mt-setname">GULF PIONEER</span><ChevronDown size={16} aria-hidden="true" /></span></span>
+                <span className="mt-setdd"><span className="mt-setbtn" dir="ltr"><Layers size={16} aria-hidden="true" /><span className="mt-setname">ALL VESSELS</span><ChevronDown size={16} aria-hidden="true" /></span></span>
                 <span className="mt-daterange"><span className="mt-datebtn"><Calendar size={16} aria-hidden="true" /><span dir="ltr">07.11 – 08.11.2026</span></span></span>
               </div>
               <div className="mt-vrow">
@@ -394,7 +394,7 @@ export default function DesignPage() {
             <span className="ui-chip tag">נתוני דמה</span>
           </div>
           <div className="ds-row" style={{ gap: 8, marginTop: 16 }} aria-label="צבעי כלים בסט">{[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => <span key={i} className={'mt-swatch vi-' + i} />)}</div>
-          <p className="ds-note">קריאה: ערך 16/600 ואחריו יחידה 12 משנית, בתוך bdi ltr ("716.92 NM"); משך בעברית בלי אפסים. בקרת יחידות אחת (select 32px) בכותרת הפאנל. תיבת סימון של מערכת העיצוב (16px, מסגרת 2px). סט כלי שיט: עד 10 כלים בזיכרון האפליקציה (לא ב-URL); בורר כלים (שלב 6ב): שורה ראשונה "כל הכלים" (הכלים חלים על כל הסט, מסומנת "נבחר"), ואחריה כלי הסט בלבד: ריבוע צבע, שם, IMO ו-×, בלי מספרים, בלי ✓ ובלי הוספה מתוך הבורר; בכותרת הבורר ריבוע צבע, שם וחץ; הכלי הפעיל ברקע, בפס בקצה ההתחלה וב-aria-current; בסט מלא ניסיון להוסיף מציג באזור הכלים "אפשר לבחור עד 10 כלים. הסירי כלי כדי להוסיף" (aria-live, בלי toast); טווח תאריכים למסלול; מעגלי קרבה, מסלול והגעה הם שכבות מקבילות (הפעיל באטימות מלאה, האחרים 70%). צבעים (Dark): <bdi dir="ltr">--map-draw #4dd3ff</bdi>, <bdi dir="ltr">--map-vessel-1..10</bdi> (הקצאה: הפנוי הנמוך ביותר; משתחרר בהסרה), ובנוסף שם הכלי תמיד לצד הצבע, תווית שם במפה ודפוס קו לכל כלי, הילה <bdi dir="ltr">--map-halo</bdi> 3px, ידית 8px לבנה עם טבעת accent. קרבה ידועה לצבעי החומרה ולפעילויות: ראו DESIGN.md. Light: TODO.</p>
+          <p className="ds-note">קריאה: ערך 16/600 ואחריו יחידה 12 משנית, בתוך bdi ltr ("716.92 NM"); משך בעברית בלי אפסים. בקרת יחידות אחת (select 32px) בכותרת הפאנל. תיבת סימון של מערכת העיצוב (16px, מסגרת 2px). סט כלי שיט: עד 10 כלים בזיכרון האפליקציה (לא ב-URL); בורר כלים (שלב 6ב): שורה ראשונה "ALL VESSELS" (הכלים חלים על כל הסט), ואחריה כלי הסט בלבד, משמאל לימין: ריבוע צבע, שם ו-× (IMO רק בטולטיפ השורה וב-aria-label), בלי מספרים, בלי ✓ ובלי הוספה מתוך הבורר; בכותרת הבורר ריבוע צבע, שם וחץ; הכלי הפעיל ברקע, בפס בקצה השמאלי וב-aria-current; בסט מלא ניסיון להוסיף מציג באזור הכלים "אפשר לבחור עד 10 כלים. הסירי כלי כדי להוסיף" (aria-live, בלי toast); טווח תאריכים למסלול; מעגלי קרבה, מסלול והגעה הם שכבות מקבילות (הפעיל באטימות מלאה, האחרים 70%). צבעים (Dark): <bdi dir="ltr">--map-draw #4dd3ff</bdi>, <bdi dir="ltr">--map-vessel-1..10</bdi> (הקצאה: הפנוי הנמוך ביותר; משתחרר בהסרה), ובנוסף שם הכלי תמיד לצד הצבע, תווית שם במפה ודפוס קו לכל כלי, הילה <bdi dir="ltr">--map-halo</bdi> 3px, ידית 8px לבנה עם טבעת accent. קרבה ידועה לצבעי החומרה ולפעילויות: ראו DESIGN.md. Light: TODO.</p>
         </section>
 
         <section>
@@ -407,7 +407,7 @@ export default function DesignPage() {
             <IconButton icon={Navigation} label="מושבת" disabled disabledReason="מושבת: אין יעד" />
           </div>
           <ul className="plain-list bulleted">
-            <li><strong>אשכול עליון:</strong> מימין לשמאל: חיפוש (הרחב ביותר), מפריד, "מצב", "כלי מפה", "מדריך". כולם 40px. <strong>משוריין:</strong> "מצב" (עכשיו / סליידר; פקד segmented צמוד, בחירה סוגרת ומחליפה את האייקון, בלי התנהגות) ו"מדריך" (בלי פעולה). "כלי מפה" לחוץ כשהסרגל האנכי פתוח; הסרגל מעוגן מתחתיו, עם אייקון ותווית.</li>
+            <li><strong>אשכול עליון:</strong> מימין לשמאל: חיפוש (הרחב ביותר), מפריד, "מצב", "כלי מפה", "מדריך". כולם 40px. <strong>משוריין:</strong> "מצב" (עכשיו / סליידר; נפתח בטור מתחת לכפתור, באותו רכיב כמו סרגל כלי המפה (<bdi dir="ltr">ui/ToolColumn</bdi>); בחירה סוגרת ומחליפה את האייקון, בלי התנהגות) ו"מדריך" (בלי פעולה). "כלי מפה" לחוץ כשהסרגל האנכי פתוח; הסרגל מעוגן מתחתיו, עם אייקון ותווית.</li>
             <li><strong>סרגל כלי השיט:</strong> אייקונים בלבד, עד 5 גלויים והשאר בתפריט "⋯" (<bdi dir="ltr">aria-haspopup</bdi>; מוצג רק כשיש עודפים), ו-× מופרד בקו אנכי. הפס העליון (3px) בצבע הכלי הפעיל (<bdi dir="ltr">--map-vessel-N</bdi>), ובמצב "כל הכלים" ניטרלי (<bdi dir="ltr">--map-panel-accent-neutral</bdi>). אין מסגרת סביב הבורר.</li>
           </ul>
           <div className="ds-row" style={{ gap: 12, alignItems: 'center', marginTop: 48 }}>

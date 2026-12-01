@@ -189,6 +189,7 @@ for (const w of widths) {
   assert.equal(await top(), rgb('#5b6e8f'), `[${w}] הפס לא ניטרלי ב"כל הכלים"`);
   assert.equal(await page.$eval('.mt-vtool', (e) => e.getAttribute('aria-pressed')), 'mixed');
   assert.equal(await css('.mt-vtool', 'borderBottomStyle', '::after'), 'dashed');
+  assert.match(await page.$eval('.mt-panel', (e) => e.textContent), /ALL VESSELS \(\d+\)/, `[${w}] כותרת הפאנל`);
   await shot('05-all-vessels-neutral');
 
   // ===== מסך: אין חפיפות (כולל מגירה פתוחה וניתוח אזור רחב) =====

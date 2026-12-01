@@ -3,6 +3,7 @@ import { bearing, centroid, circleArea, circleCircumference, circlePolygon, dest
 import { formatArea, formatDistance, travelHours } from './units';
 import { markLabel, markStep, trackStep } from './route';
 import { profileSamples, profileStats } from './elevation';
+import { PROX_PATTERN } from './patterns.js';
 
 export const KIND_LABEL = { distance: 'מרחק', radius: 'רדיוס חופשי', area: 'שטח', time: 'חישוב זמנים', height: 'גובה', terrain: 'חקירת שטח' };
 /** כלים שמוגדרים במרכז ורדיוס (רדיוס חופשי בלבד; "חקירת שטח" משרטטת פוליגון, כמו "שטח") */
@@ -128,11 +129,11 @@ export function buildScene({ items, draft, cursor, edit, vessels, unit, mask = n
   // כלי שיט בסט: לכל כלי צבע (vi), דפוס קו (pat) ואטימות (הפעיל 1, האחרים 0.7)
   for (const e of vessels ?? []) {
     const c = [e.vessel.lon, e.vessel.lat];
-    const name = e.vessel.name;
+    const name = `${e.vi + 1} · ${e.vessel.name}`; // מספר הכלי בתוויות שעל המפה: הצבע לא לבדו
     const base = { t: 'vessel', vi: e.vi, active: e.active };
     const chip = (key, lngLat, text, extra = {}) => chips.push({ key: `${e.vessel.id}-${key}`, lngLat, text, color: 'vessel', vi: e.vi, dim: !e.active, ...extra });
     if (e.radii) {
-      e.radii.forEach((r) => features.push(feat({ type: 'LineString', coordinates: circlePolygon(c, r) }, { ...base, pat: 8 })));
+      e.radii.forEach((r) => features.push(feat({ type: 'LineString', coordinates: circlePolygon(c, r) }, { ...base, pat: PROX_PATTERN })));
       const outer = Math.max(...e.radii);
       chip('prox', destination(c, 0, outer), `${name} · ${dist(outer, unit)}`, { anchor: 'bottom', offset: [0, -4] });
     }

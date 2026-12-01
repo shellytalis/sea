@@ -7,6 +7,7 @@ import VesselDrawer from '../components/VesselDrawer';
 import SetDrawer from '../components/SetDrawer';
 import { VESSELS, getVessel } from '../data/vessels';
 import { useVesselSet } from '../state/vesselSet';
+import { byColor } from '../state/vesselColors';
 import { mapRisk } from '../ui/severity';
 
 // המפה מוקפאת ומכירה רק none/warning/danger: ההמרה מהסולם האחיד נעשית כאן, לא בתוכה
@@ -23,7 +24,7 @@ export default function Home() {
   // במהלך ציור בכלי כללי, לחיצה על סמל כלי שייכת לציור ולא לבחירה
   const blockSelect = useRef(false);
 
-  // כניסה עם ?v= מוסיפה לסט. אם הסט מלא: toast, והכתובת חוזרת לכלי הפעיל
+  // כניסה עם ?v= מוסיפה לסט. אם הסט מלא: הבורר נפתח עם ההסבר, והכתובת חוזרת לכלי הפעיל
   useEffect(() => {
     if (!urlId || !getVessel(urlId)) return;
     const r = vs.add(urlId);
@@ -42,13 +43,13 @@ export default function Home() {
   const closeDrawer = () => { setDrawerOpen(false); setParams({}, { replace: true }); };
 
   const showDrawer = drawerOpen && !!active;
-  const setVessels = ids.map((id) => getVessel(id)).filter(Boolean);
+  const setVessels = [...ids].sort(byColor(colors)).map((id) => getVessel(id)).filter(Boolean);
   // העמודה הראשונה היא בצד ההתחלה (ימין ב-RTL): מגירה מימין, מפה משמאל.
   // החיפוש וכלי המפה הם רכיבים אחים מעל המפה, לא חלק מקוד המפה.
   return (
     <div className={`workspace${showDrawer ? ' with-drawer' : ''}`}>
       {showDrawer && (mode === 'all'
-        ? <SetDrawer vessels={setVessels} activeId={activeId} colors={colors} onActivate={activate} onClose={closeDrawer} />
+        ? <SetDrawer vessels={setVessels} colors={colors} onActivate={activate} onClose={closeDrawer} />
         : <VesselDrawer v={active} onClose={closeDrawer} />)}
       <div className="map-col">
         <MapView vessels={MAP_VESSELS} selectedId={activeId ?? undefined} onMapReady={setMap}

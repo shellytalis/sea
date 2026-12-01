@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, Hexagon, Mountain, Navigation, Radius, Route, Ruler, ScanSearch, Target, Timer, X } from 'lucide-react';
+import { Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, Hexagon, Layers, Mountain, Navigation, Radius, Route, Ruler, ScanSearch, Target, Timer, X } from 'lucide-react';
 import Button from '../../ui/Button';
 import { Shape } from '../../ui/Badges';
 import { Ltr, Mono, Num } from '../../ui/Ltr';
+import VesselTag from '../../ui/VesselTag';
+import { MAX_VESSELS } from '../../state/vesselColors';
 import { PRESETS, combine, fmtDayYear, fmtTime, monthCells, rangeLabel, startOfDay, validateRange } from '../../map/range';
 
 /** הכלים הכלליים: זמינים תמיד. "חקירת שטח" = ניתוח אזור (פוליגון, טווח תאריכים, פעילויות) */
@@ -45,68 +47,107 @@ export function GeneralToolbar({ active, onPick, canClear, onClear }) {
   );
 }
 
-/** dropdown הסט: כפתור 32px (צורת חומרה, שם הפעיל, ספירה) ורשימה עם ניווט מקלדת מלא */
-function SetDropdown({ vessels, activeId, colors, onActivate, onRemove, onClear }) {
+const LIMIT_TEXT = `אפשר לבחור עד ${MAX_VESSELS} כלים`;
+
+/**
+ * בורר הכלים (שלב 6א): כפתור 32px ורשימה עם ניווט מקלדת מלא. שורה ראשונה "כל הכלים" (בלי צבע ומספר; הכלים חלים על כל הסט),
+ * אחריה כלי הסט לפי מספרם (בחירה = כלי בודד), ואחריהם כלים להוספה. בסט מלא (10) שורות ההוספה מושבתות עם הסבר טקסטואלי מוכרז.
+ */
+function VesselPicker({ vessels, others, activeId, colors, mode, fullHits, onSelectAll, onFocus, onAdd, onRemove, onClear }) {
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
   const btn = useRef(null);
   const box = useRef(null);
+  const seenHits = useRef(fullHits);
   const listId = useId();
+  const all = mode === 'all';
+  const full = vessels.length >= MAX_VESSELS;
   const active = vessels.find((v) => v.id === activeId) ?? vessels[0];
+  const options = [{ key: 'all', type: 'all' }, ...vessels.map((v) => ({ key: v.id, type: 'set', v })), ...others.map((v) => ({ key: v.id, type: 'add', v, disabled: full }))];
   useEffect(() => {
     if (!open) return undefined;
     const down = (e) => { if (!box.current?.contains(e.target)) setOpen(false); };
     document.addEventListener('mousedown', down);
     return () => document.removeEventListener('mousedown', down);
   }, [open]);
-  const openList = () => { setHi(Math.max(0, vessels.findIndex((v) => v.id === activeId))); setOpen(true); };
+  // ניסיון להוסיף כלי 11 (מפה, חיפוש, כתובת): הבורר נפתח ומציג את ההסבר, בלי toast
+  useEffect(() => { if (fullHits !== seenHits.current) { seenHits.current = fullHits; setOpen(true); } }, [fullHits]);
+  const openList = () => { setHi(all ? 0 : Math.max(0, options.findIndex((o) => o.key === activeId))); setOpen(true); };
   const close = () => { setOpen(false); btn.current?.focus(); };
+  const choose = (o) => {
+    if (!o || o.disabled) return;
+    if (o.type === 'all') onSelectAll();
+    else if (o.type === 'set') onFocus(o.v.id);
+    else onAdd(o.v.id);
+    close();
+  };
   const key = (e) => {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
-    else if (e.key === 'ArrowDown') { e.preventDefault(); setHi((i) => Math.min(vessels.length - 1, i + 1)); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); setHi((i) => Math.min(options.length - 1, i + 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setHi((i) => Math.max(0, i - 1)); }
     else if (e.key === 'Home') { e.preventDefault(); setHi(0); }
-    else if (e.key === 'End') { e.preventDefault(); setHi(vessels.length - 1); }
-    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (vessels[hi]) { onActivate(vessels[hi].id); close(); } }
-    else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); if (vessels[hi]) { onRemove(vessels[hi].id); setHi((i) => Math.max(0, Math.min(i, vessels.length - 2))); } }
+    else if (e.key === 'End') { e.preventDefault(); setHi(options.length - 1); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(options[hi]); }
+    else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); const o = options[hi]; if (o?.type === 'set') { onRemove(o.v.id); setHi((i) => Math.max(0, i - 1)); } }
   };
   if (!active) return null;
+  const row = (o, i) => {
+    const selected = o.type === 'all' ? all : o.type === 'set' && !all && o.v.id === activeId;
+    return (
+      <li key={o.key} id={`${listId}-${o.key}`} role="option" aria-selected={selected} aria-disabled={o.disabled || undefined} aria-describedby={o.disabled ? `${listId}-limit` : undefined}
+        className={`mt-setrow${i === hi ? ' hi' : ''}${selected ? ' on' : ''}${o.disabled ? ' disabled' : ''}${o.type === 'all' ? ' all' : ''}`} onMouseEnter={() => setHi(i)} onClick={() => choose(o)}>
+        {o.type === 'all' ? (
+          <>
+            <Layers size={20} aria-hidden="true" />
+            <span className="mt-setrow-name">כל הכלים</span>
+            {selected && <span className="mt-setrow-picked"><Check size={16} aria-hidden="true" />נבחר</span>}
+          </>
+        ) : (
+          <>
+            {o.type === 'set' ? <VesselTag index={colors[o.v.id] ?? 0} /> : <span className="mt-swatch empty" aria-hidden="true" />}
+            <Shape risk={o.v.risk} />
+            <Ltr className="mt-setrow-name">{o.v.name}</Ltr>
+            <span className="mt-setrow-imo"><Mono>IMO {o.v.imo}</Mono></span>
+            <span className="mt-setrow-check">{selected && <Check size={16} aria-label="נבחר" />}</span>
+            {o.type === 'set' && (
+              <button type="button" tabIndex={-1} className="mt-setrow-x" aria-label={`הסר ${o.v.name} מהסט`} onClick={(e) => { e.stopPropagation(); onRemove(o.v.id); }}>
+                <X size={16} aria-hidden="true" />
+              </button>
+            )}
+          </>
+        )}
+      </li>
+    );
+  };
   return (
     <div className="mt-setdd" ref={box}>
-      <button ref={btn} type="button" className="mt-setbtn" aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? listId : undefined} aria-label={`סט כלים, ${vessels.length} כלים. הפעיל: ${active.name}`}
+      <button ref={btn} type="button" className="mt-setbtn" aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? listId : undefined}
+        aria-label={`בורר כלים, ${vessels.length} כלים בסט. נבחר: ${all ? 'כל הכלים' : `כלי ${(colors[active.id] ?? 0) + 1}, ${active.name}`}`}
         onClick={() => (open ? close() : openList())}
         onKeyDown={(e) => { if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); openList(); } }}>
-        <span className={`mt-swatch vi-${colors[active.id] ?? 0}`} aria-hidden="true" />
-        <Shape risk={active.risk} />
-        <Ltr className="mt-setname">{active.name}</Ltr>
+        {all ? (
+          <><Layers size={16} aria-hidden="true" /><span className="mt-setname">כל הכלים</span></>
+        ) : (
+          <><VesselTag index={colors[active.id] ?? 0} /><Shape risk={active.risk} /><Ltr className="mt-setname">{active.name}</Ltr></>
+        )}
         <span className="mt-setcount"><Num>{vessels.length}</Num></span>
         <ChevronDown size={16} aria-hidden="true" />
       </button>
       {open && (
         <div className="mt-vpop mt-setpop">
-          <ul id={listId} className="mt-setlist" role="listbox" aria-label="כלים בסט" tabIndex={0} aria-activedescendant={vessels[hi] ? `${listId}-${vessels[hi].id}` : undefined}
+          <ul id={listId} className="mt-setlist" role="listbox" aria-label="בחירת כלי" tabIndex={0} aria-activedescendant={options[hi] ? `${listId}-${options[hi].key}` : undefined}
             onKeyDown={key} ref={(el) => { if (el && !el.contains(document.activeElement)) el.focus(); }}>
-            {vessels.map((v, i) => (
-              <li key={v.id} id={`${listId}-${v.id}`} role="option" aria-selected={v.id === activeId} className={`mt-setrow${i === hi ? ' hi' : ''}${v.id === activeId ? ' on' : ''}`}
-                onMouseEnter={() => setHi(i)} onClick={() => { onActivate(v.id); close(); }}>
-                <span className={`mt-swatch vi-${colors[v.id] ?? 0}`} aria-hidden="true" />
-                <Shape risk={v.risk} />
-                <Ltr className="mt-setrow-name">{v.name}</Ltr>
-                <span className="mt-setrow-imo"><Mono>IMO {v.imo}</Mono></span>
-                <span className="mt-setrow-check">{v.id === activeId && <Check size={16} aria-label="פעיל" />}</span>
-                <button type="button" tabIndex={-1} className="mt-setrow-x" aria-label={`הסר ${v.name} מהסט`} onClick={(e) => { e.stopPropagation(); onRemove(v.id); }}>
-                  <X size={16} aria-hidden="true" />
-                </button>
-              </li>
-            ))}
+            {options.slice(0, 1 + vessels.length).map(row)}
+            {others.length > 0 && <li role="presentation" className="mt-setgroup">הוספה לסט</li>}
+            {options.slice(1 + vessels.length).map((o, i) => row(o, 1 + vessels.length + i))}
           </ul>
+          <p id={`${listId}-limit`} className="mt-setlimit" role="status" aria-live="polite">{full ? LIMIT_TEXT : ''}</p>
           <div className="mt-setfoot"><Button variant="text" size="sm" onClick={() => { onClear(); setOpen(false); }}>הסר הכול</Button></div>
         </div>
       )}
     </div>
   );
 }
-
 const WEEKDAYS = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'];
 const MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
 
@@ -187,19 +228,16 @@ export function RangePopover({ range, onApply, onCancel, presets = PRESETS, maxD
 }
 
 /**
- * סרגל כלי שיט בשתי שורות: [dropdown הסט] [מתג כלי בודד / כל הסט] [טווח תאריכים], ומתחתיהן השכבות.
+ * סרגל כלי שיט בשתי שורות: [בורר הכלים, כולל "כל הכלים"] [טווח תאריכים], ומתחתיהן השכבות.
  * מעוגן בתחתית, מימין לסרגל הכללי (בצד ה-start שלו), ו-× בקצה השורה התחתונה מנקה את הסט.
  */
-export function VesselBar({ vessels, activeId, colors, mode, onMode, onActivate, onRemove, onClear, range, onRange, toolStates, openTool, onTool }) {
+export function VesselBar({ vessels, allVessels, activeId, colors, mode, fullHits, onSelectAll, onFocus, onAdd, onRemove, onClear, range, onRange, toolStates, openTool, onTool }) {
   const [pop, setPop] = useState(null);
   return (
     <section className="mt-vbar" aria-label="סט כלי שיט וכלים">
       <div className="mt-vrow">
-        <SetDropdown vessels={vessels} activeId={activeId} colors={colors} onActivate={onActivate} onRemove={onRemove} onClear={onClear} />
-        <div className="mt-seg mt-modeseg" role="radiogroup" aria-label="חלות הכלים">
-          <button type="button" role="radio" aria-checked={mode === 'single'} className={mode === 'single' ? 'active' : ''} onClick={() => onMode('single')}>כלי בודד</button>
-          <button type="button" role="radio" aria-checked={mode === 'all'} className={mode === 'all' ? 'active' : ''} onClick={() => onMode('all')}>כל הסט (<Num>{vessels.length}</Num>)</button>
-        </div>
+        <VesselPicker vessels={vessels} others={allVessels.filter((v) => !vessels.some((s) => s.id === v.id))} activeId={activeId} colors={colors} mode={mode} fullHits={fullHits}
+          onSelectAll={onSelectAll} onFocus={onFocus} onAdd={onAdd} onRemove={onRemove} onClear={onClear} />
         <div className="mt-daterange">
           <button type="button" className="mt-datebtn" aria-haspopup="dialog" aria-expanded={pop === 'range'} onClick={() => setPop(pop === 'range' ? null : 'range')}
             aria-label={`טווח תאריכים למסלול: ${rangeLabel(range.from, range.to)}`}>

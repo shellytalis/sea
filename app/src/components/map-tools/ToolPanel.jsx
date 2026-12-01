@@ -5,6 +5,7 @@ import { searchPorts } from '../../data/ports';
 import Panel from '../../ui/Panel';
 import Button from '../../ui/Button';
 import { Ltr, Mono, Num } from '../../ui/Ltr';
+import VesselTag from '../../ui/VesselTag';
 import { COMPARE_KNOTS, KIND_LABEL, inRange, metrics } from '../../map/scene';
 import { LISTS } from '../../data/vessels';
 import { UNITS, formatArea, formatBearing, formatDistance, formatDuration, formatEta, formatEtaShort, fromUnit, toUnit, travelHours } from '../../map/units';
@@ -199,7 +200,7 @@ export function GeneralPanel({ tool, onSpeed, onHover, live, m, unit, setUnit, i
   );
 }
 
-const Swatch = ({ vi }) => <span className={`mt-swatch vi-${vi ?? 0}`} aria-hidden="true" />;
+const Swatch = ({ vi }) => <VesselTag index={vi ?? 0} />;
 
 /** פאנל מעגלי קרבה: רדיוסים משותפים לסט (ring1 < ring2 < ring3), וטבלת "כלים בטווח" מקובצת לפי כלי (אקורדיון) */
 export function ProximityPanel({ meta, targets, colors, all, radii, anyOn, unit, setUnit, onRadii, onToggle, onClear, onClose, onPickVessel }) {

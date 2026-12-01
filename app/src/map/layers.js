@@ -1,20 +1,18 @@
 // שכבות ציור של כלי המפה: מקור GeoJSON אחד. ציור כללי (מילוי + קו מלא) ושכבות כלי שיט לפי דפוס קו.
 // נוספות מחדש בכל style.load (setStyle בהחלפת ערכת נושא מוחק שכבות מותאמות), מתחת לסמלי הכלים.
+import { PATTERNS } from './patterns';
+
 export const SRC = 'mt-geo';
 export const EMPTY = { type: 'FeatureCollection', features: [] };
 const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 
-/**
- * דפוסי קו (ביחידות רוחב קו 2px): 0-7 לכלי שיט לפי אינדקס הצבע (מסלול והגעה), 8 למעגלי קרבה.
- * null = קו מלא. דפוס שונה לכל כלי, כך שהצבע אינו הנושא היחיד.
- */
-export const PATTERNS = [null, [3, 2], [1, 2], [4, 1, 1, 1], [6, 2], [1, 1], [2, 2, 6, 2], [5, 1, 1, 1, 1, 1], [2, 2]];
+export { PATTERNS };
 
 export function addToolLayers(map) {
   if (map.getSource(SRC)) return;
   const draw = cssVar('--map-draw');
   const halo = cssVar('--map-halo');
-  const vesselColor = ['match', ['get', 'vi'], ...Array.from({ length: 8 }, (_, i) => [i, cssVar(`--map-vessel-${i + 1}`)]).flat(), cssVar('--map-vessel-1')];
+  const vesselColor = ['match', ['get', 'vi'], ...Array.from({ length: 10 }, (_, i) => [i, cssVar(`--map-vessel-${i + 1}`)]).flat(), cssVar('--map-vessel-1')];
   const opacity = ['case', ['==', ['get', 'active'], true], 1, 0.7];
   const before = map.getLayer('sel-ring') ? 'sel-ring' : undefined;
   map.addSource(SRC, { type: 'geojson', data: EMPTY });

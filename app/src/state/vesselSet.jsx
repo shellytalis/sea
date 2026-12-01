@@ -1,13 +1,13 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { DEFAULT_RANGE } from '../map/range';
+import { MAX_VESSELS, addVessel, removeVessel } from './vesselColors';
 
 /**
  * סט כלי השיט: state ברמת האפליקציה, בזיכרון בלבד (לא ב-URL). נשמר בניווט בתוך האפליקציה, לא ברענון.
- * כולל: הכלים בסט (עד 10), הכלי הפעיל, מצב "כלי בודד / כל הסט", צבע לכל כלי, מצב השכבות לכל כלי
+ * כולל: הכלים בסט (עד 10), הכלי הפעיל, הבחירה בבורר ("כל הכלים" = mode 'all', כלי בודד = 'single'), צבע לכל כלי (vesselColors.js), מצב השכבות לכל כלי
  * (נשמר גם אחרי הסרה מהסט), והגדרות משותפות: רדיוסי קרבה, טווח תאריכים, יעד הגעה.
  */
-export const MAX_SET = 10;
-export const COLOR_COUNT = 8;
+export const MAX_SET = MAX_VESSELS;
 const NM = 1852;
 export const DEFAULT_RADII = [5, 10, 20].map((n) => n * NM);
 export const EMPTY_LAYERS = { prox: false, route: false, arrival: false };
@@ -17,6 +17,8 @@ const initial = {
   activeId: null,
   mode: 'single',
   colors: {},
+  /** עולה בכל ניסיון להוסיף כלי לסט מלא: הבורר נפתח ומציג את ההסבר (בלי toast) */
+  fullHits: 0,
   layers: {},
   radii: DEFAULT_RADII,
   range: DEFAULT_RANGE,
@@ -42,33 +44,28 @@ export function VesselSetProvider({ children }) {
   const dismissToast = useCallback(() => { clearTimeout(timer.current); setToast(null); }, []);
 
   const api = useMemo(() => ({
-    /** מוסיף לסט ומפעיל. { ok, reason? }. סט מלא: toast והכלי לא נוסף. כלי שכבר בסט הופך לפעיל. */
+    /** מוסיף לסט ומפעיל. { ok, reason? }. סט מלא: הכלי לא נוסף, והבורר נפתח עם ההסבר. כלי שכבר בסט הופך לפעיל. */
     add(id) {
       const s = ref.current;
       if (s.ids.includes(id)) { commit((x) => ({ ...x, activeId: id })); return { ok: true, already: true }; }
-      if (s.ids.length >= MAX_SET) { showToast(`הסט מלא (${MAX_SET}). הסר כלי כדי להוסיף`); return { ok: false, reason: 'full' }; }
-      commit((x) => {
-        const used = new Set(x.ids.map((i) => x.colors[i]));
-        let ci = x.colors[id];
-        if (ci == null || used.has(ci)) { ci = [...Array(COLOR_COUNT).keys()].find((k) => !used.has(k)); if (ci == null) ci = x.ids.length % COLOR_COUNT; }
-        return { ...x, ids: [...x.ids, id], activeId: id, colors: { ...x.colors, [id]: ci } };
-      });
+      if (s.ids.length >= MAX_SET) { commit((x) => ({ ...x, fullHits: x.fullHits + 1 })); return { ok: false, reason: 'full' }; }
+      commit((x) => ({ ...addVessel(x, id), activeId: id }));
       return { ok: true };
     },
     activate(id) { commit((x) => (x.ids.includes(id) ? { ...x, activeId: id } : x)); },
     remove(id) {
       commit((x) => {
-        const ids = x.ids.filter((i) => i !== id);
-        return { ...x, ids, activeId: x.activeId === id ? (ids[ids.length - 1] ?? null) : x.activeId };
+        const next = removeVessel(x, id);
+        return { ...next, activeId: x.activeId === id ? (next.ids[next.ids.length - 1] ?? null) : x.activeId };
       });
     },
     /** מנקה את הסט; עם 2+ כלים מוצג toast עם "בטל" ל-5 שניות */
     clear() {
       const s = ref.current;
-      const snap = { ids: s.ids, activeId: s.activeId };
-      commit((x) => ({ ...x, ids: [], activeId: null }));
+      const snap = { ids: s.ids, activeId: s.activeId, colors: s.colors };
+      commit((x) => ({ ...x, ids: [], activeId: null, colors: {} }));
       if (snap.ids.length >= 2) {
-        showToast(`הסט נוקה (${snap.ids.length} כלים)`, { ms: 5000, action: { label: 'בטל', onClick: () => { commit((x) => ({ ...x, ids: snap.ids, activeId: snap.activeId })); dismissToast(); } } });
+        showToast(`הסט נוקה (${snap.ids.length} כלים)`, { ms: 5000, action: { label: 'בטל', onClick: () => { commit((x) => ({ ...x, ids: snap.ids, activeId: snap.activeId, colors: snap.colors })); dismissToast(); } } });
       }
     },
     setMode(mode) { commit((x) => ({ ...x, mode })); },

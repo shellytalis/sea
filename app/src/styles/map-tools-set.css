@@ -10,8 +10,10 @@
 
 /* צבע כלי בסט: --vi לפי אינדקס */
 .vi-0 { --vi: var(--map-vessel-1); } .vi-1 { --vi: var(--map-vessel-2); } .vi-2 { --vi: var(--map-vessel-3); } .vi-3 { --vi: var(--map-vessel-4); }
-.vi-4 { --vi: var(--map-vessel-5); } .vi-5 { --vi: var(--map-vessel-6); } .vi-6 { --vi: var(--map-vessel-7); } .vi-7 { --vi: var(--map-vessel-8); }
-.mt-swatch { flex: none; width: var(--space-2); height: var(--space-4); border-radius: var(--radius-sm); background: var(--vi, var(--map-vessel-1)); }
+.vi-4 { --vi: var(--map-vessel-5); } .vi-5 { --vi: var(--map-vessel-6); } .vi-6 { --vi: var(--map-vessel-7); --vi-on: var(--map-vessel-on-7); } .vi-7 { --vi: var(--map-vessel-8); }
+.vi-8 { --vi: var(--map-vessel-9); } .vi-9 { --vi: var(--map-vessel-10); }
+.mt-swatch { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: var(--radius-sm); background: var(--vi, var(--map-vessel-1)); color: var(--vi-on, var(--map-vessel-on)); font-size: var(--fs-xs); line-height: var(--lh-xs); font-weight: 700; font-variant-numeric: tabular-nums; }
+.mt-swatch.empty { background: none; border: 1px dashed var(--border-strong); }
 .map-chip[class*=' vi-'] { border-color: var(--vi); }
 .map-chip.dim, .map-arrow.dim, .map-ring.dim { opacity: 0.7; }
 .map-arrow[class*=' vi-'] { border-bottom-color: var(--vi); }
@@ -38,9 +40,6 @@
 .mt-setrow-x:hover { background: var(--border); color: var(--text-primary); }
 .mt-setfoot { display: flex; padding: var(--space-1) var(--space-2); border-top: 1px solid var(--border); }
 
-/* מתג כלי בודד / כל הסט */
-.mt-modeseg { flex: none; grid-template-columns: repeat(2, auto); width: auto; }
-.mt-modeseg button { padding: 0 var(--space-3); font-size: var(--fs-sm); }
 
 /* טווח תאריכים */
 .mt-daterange { position: relative; flex: none; }
@@ -107,3 +106,12 @@
 .mt-compare tbody th { white-space: nowrap; max-width: 134px; overflow: hidden; text-overflow: ellipsis; }
 .mt-rowname { white-space: nowrap; }
 .mt-compare td { line-height: var(--lh-xs); padding-block: var(--space-1); }
+
+/* בורר הכלים (שלב 6א): שורת "כל הכלים" עם מפריד, קבוצת "הוספה לסט", שורות מושבתות והסבר המגבלה */
+.mt-setrow.all { border-bottom: 1px solid var(--border-strong); border-radius: 0; margin-bottom: var(--space-1); color: var(--text-primary); }
+.mt-setrow-picked { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--fs-sm); color: var(--accent-text); }
+.mt-setgroup { padding: var(--space-2) var(--space-2) var(--space-1); border-top: 1px solid var(--border); margin-top: var(--space-1); font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-secondary); }
+.mt-setrow.disabled { cursor: not-allowed; }
+.mt-setrow.disabled > * { opacity: 0.5; }
+.mt-setlimit { margin: 0; padding: 0 var(--space-3); font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text-primary); }
+.mt-setlimit:not(:empty) { padding-block: var(--space-2); border-top: 1px solid var(--border); }

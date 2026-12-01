@@ -8,6 +8,7 @@ import { DEFAULT_KNOTS, buildScene, isCircle, isPolygon, metrics, withCursor } f
 import { travelHours, useUnit } from '../../map/units';
 import useMarkers from '../../map/useMarkers';
 import { DEFAULT_RADII, useVesselSet } from '../../state/vesselSet';
+import { byColor } from '../../state/vesselColors';
 import { clusterEvents, zoomToSeparate } from '../../area/cluster';
 import { activityById } from '../../area/activities';
 import { isSelfIntersecting, pointInPolygon } from '../../area/geo';
@@ -51,7 +52,7 @@ function hintFor(tool, draft, items) {
 
 /**
  * כלי מפה: כלים כלליים (מצב יחיד { family, id }, פאנל אחד בכל רגע) ושכבות כלי שיט על סט הכלים (מעגלי קרבה, מסלול,
- * הגעה) שאפשר להפעיל במקביל, ל"כלי בודד" או ל"כל הסט". הסט והשכבות שמורים ב-state ברמת האפליקציה.
+ * הגעה) שאפשר להפעיל במקביל, לכלי הנבחר בבורר או ל"כל הכלים" (כל הסט). הסט והשכבות שמורים ב-state ברמת האפליקציה.
  * רכיב אחי של המפה (לא בתוך קוד המפה): מקבל את מופע המפה דרך onMapReady.
  * children: כלי החיפוש, שיושב בשורת ה-overlay (חיפוש ב-start, הנחיה באמצע, מקום לזום ב-end).
  */
@@ -78,7 +79,8 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
   const draft = useMemo(() => (isTerrain ? (!ts.closed && tpoints.length ? { kind: 'terrain', points: tpoints } : null) : draft0), [isTerrain, ts.closed, tpoints, draft0]);
   const terrainItem = useMemo(() => (isTerrain && ts.closed ? { id: 'terrain', kind: 'terrain', points: tpoints, visible: true } : undefined), [isTerrain, ts.closed, tpoints]);
 
-  const setVessels = useMemo(() => ids.map((id) => vessels.find((v) => v.id === id)).filter(Boolean), [ids, vessels]);
+  // סדר הכלים בכל רשימה ופאנל: לפי מספר הכלי (צבע)
+  const setVessels = useMemo(() => [...ids].sort(byColor(colors)).map((id) => vessels.find((v) => v.id === id)).filter(Boolean), [ids, vessels, colors]);
   const active = setVessels.find((v) => v.id === activeId) ?? null;
   const targets = mode === 'all' ? setVessels : active ? [active] : [];
   const targetIds = targets.map((v) => v.id);
@@ -134,7 +136,7 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
 
   /**
    * לחיצה על שכבה בסרגל: אם אינה פעילה לכל היעדים, מפעילה ופותחת את הפאנל; אם פעילה והפאנל פתוח, מכבה (לחיצה חוזרת);
-   * אם פעילה והפאנל סגור, פותחת את הפאנל. היעדים: הפעיל ב"כלי בודד", כל הסט ב"כל הסט".
+   * אם פעילה והפאנל סגור, פותחת את הפאנל. היעדים: הכלי הנבחר בבורר, או כל הסט כשנבחר "כל הכלים".
    */
   const toggleLayer = (key) => {
     setDraft(null); setCursor(null); setSelId(null);
@@ -391,7 +393,7 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
   const patchSel = (fn) => setItems((l) => l.map((x) => (x.id === selId ? fn(x) : x)));
   const closeTool = () => { setHoverLL(null); setTool(null); setDraft(null); setCursor(null); setSelId(null); setAreaNotice(''); };
   const hint = hintFor(tool, draft, items);
-  const meta = mode === 'all' ? <>כל הסט (<span className="num">{setVessels.length}</span>)</> : active ? <bdi dir="ltr">{active.name}</bdi> : null;
+  const meta = mode === 'all' ? <>כל הכלים (<span className="num">{setVessels.length}</span>)</> : active ? <bdi dir="ltr">{active.name}</bdi> : null;
   const anyOn = (key) => targets.some((v) => layers[v.id]?.[key]);
 
   let panel = null;
@@ -481,8 +483,11 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
       </div>
       {selEvent && <AreaEventCard map={map} event={selEvent} unit={unit} now={Date.now()} onClose={() => analysis.setSelId(null)} />}
       {hasSet && (
-        <VesselBar vessels={setVessels} activeId={activeId} colors={colors} mode={mode} onMode={vs.setMode}
-          onActivate={onActivate} onRemove={vs.remove} onClear={vs.clear}
+        <VesselBar vessels={setVessels} allVessels={vessels} activeId={activeId} colors={colors} mode={mode} fullHits={vs.state.fullHits}
+          onSelectAll={() => vs.setMode('all')}
+          onFocus={(id) => { vs.setMode('single'); onActivate(id); }}
+          onAdd={(id) => { vs.setMode('single'); onSelectVessel(id); }}
+          onRemove={vs.remove} onClear={vs.clear}
           range={{ from: rr.from, to: rr.to, preset: range.preset }} onRange={vs.setRange}
           toolStates={toolStates} openTool={tool?.family === 'vessel' ? tool.id : null} onTool={toggleLayer} />
       )}

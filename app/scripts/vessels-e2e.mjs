@@ -15,7 +15,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new' });
 const problems = [];
-const HEX = ['#a78bfa', '#38bdf8', '#facc15', '#f472b6', '#34d399', '#fb923c', '#6366f1', '#bef264', '#f87171', '#2dd4bf'];
+const HEX = ['#a78bfa', '#38bdf8', '#facc15', '#f472b6', '#34d399', '#808810', '#6366f1', '#bef264', '#fbcfe8', '#2dd4bf'];
 const rgb = (h) => `rgb(${[1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(', ')})`;
 
 for (const w of widths) {

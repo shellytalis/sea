@@ -248,9 +248,9 @@ export function ProximityPanel({ meta, targets, colors, all, radii, anyOn, unit,
           const outer = inRange(v, radii[radii.length - 1], all).length;
           return (
             <div key={v.id} className="mt-acc-item">
-              <button type="button" className="mt-acc-head" aria-expanded={isOpen} onClick={() => setOpenV(isOpen ? '' : v.id)}>
-                <Ltr className="cell-name">{v.name}</Ltr>
+              <button type="button" dir="ltr" className="mt-acc-head" aria-expanded={isOpen} onClick={() => setOpenV(isOpen ? '' : v.id)}>
                 <Swatch vi={colors[v.id]} />
+                <Ltr className="cell-name">{v.name}</Ltr>
                 <Num className="mt-num mt-acc-count">{outer}</Num>
                 <ChevronDown size={16} aria-hidden="true" className={isOpen ? 'flip' : ''} />
               </button>
@@ -362,7 +362,7 @@ export function RoutePanel({ meta, targets, colors, info, marks, anyOn, statsLis
             <tbody>
               {rows.map((r) => (
                 <tr key={r.v.id}>
-                  <th scope="row"><span className="mt-rowname"><Ltr>{r.v.name}</Ltr><Swatch vi={colors[r.v.id]} /></span></th>
+                  <th scope="row"><span className="mt-rowname" dir="ltr"><Swatch vi={colors[r.v.id]} /><Ltr>{r.v.name}</Ltr></span></th>
                   <td><Num>{r.d.value}</Num></td>
                   <td><Num>{r.k.toFixed(1)}</Num></td>
                 </tr>
@@ -422,7 +422,7 @@ export function ArrivalPanel({ meta, colors, dest, destName, uniform, anyOn, row
             <tbody>
               {rows.map((r) => (
                 <tr key={r.vessel.id}>
-                  <th scope="row"><span className="mt-rowname"><Ltr>{r.vessel.name}</Ltr><Swatch vi={colors[r.vessel.id]} /></span></th>
+                  <th scope="row"><span className="mt-rowname" dir="ltr"><Swatch vi={colors[r.vessel.id]} /><Ltr>{r.vessel.name}</Ltr></span></th>
                   <td><Num>{fd(r.distance, unit).value}</Num></td>
                   <td>{formatDuration(r.hours)}{r.fallback ? ' *' : ''}</td>
                   <td><Num>{formatEtaShort(Date.now() + r.hours * 36e5)}</Num></td>

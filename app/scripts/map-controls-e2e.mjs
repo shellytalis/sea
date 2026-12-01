@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 
 const BASE = process.env.BASE ?? 'http://localhost:5173';
-const OUT = process.argv[2] ?? 'audit-screenshots/stage6c-map-controls';
+const OUT = process.argv[2] ?? 'audit-screenshots/stage6e-vessel-dropdown-ltr';
 const widths = (process.argv[3] ?? '1920,1366').split(',').map(Number);
 fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -65,24 +65,30 @@ for (const w of widths) {
   assert.match(await iconOf(), /lucide-clock/, `[${w}] אייקון "עכשיו"`);
   await page.click('[data-cluster=mode]'); await page.waitForSelector('.mt-modepop'); await page.mouse.move(5, 500); await sleep(200);
   assert.equal(await page.$eval('[data-cluster=mode]', (e) => e.getAttribute('aria-pressed')), 'true');
-  assert.equal(await page.$eval('.mt-modepop [aria-checked=true]', (e) => e.getAttribute('aria-current')), 'true');
+  assert.equal(await page.$eval('.mt-modepop [data-item=now]', (e) => e.getAttribute('aria-pressed')), 'true');
   assert.deepEqual(await mark('[data-cluster=mode]'), toolsMark, `[${w}] סימון שונה בכפתור המצב`);
-  assert.deepEqual(await mark('.mt-modepop button.active'), toolsMark, `[${w}] סימון שונה בבורר עכשיו/סליידר`);
+  assert.deepEqual(await mark('.mt-modepop [aria-pressed=true]'), toolsMark, `[${w}] סימון שונה בבורר עכשיו/סליידר`);
   await shot('00-active-indicator');
-  await page.evaluate(() => [...document.querySelectorAll('.mt-modepop [role=radio]')][1].click()); await sleep(200);
+  await page.evaluate(() => document.querySelector('.mt-modepop [data-item=slider]').click()); await sleep(200);
   assert.match(await iconOf(), /lucide-sliders-horizontal/, `[${w}] אייקון "סליידר"`);
   assert.equal(await page.$eval('[data-cluster=mode]', (e) => e.getAttribute('aria-pressed')), 'false');
-  await page.click('[data-cluster=mode]'); await page.evaluate(() => [...document.querySelectorAll('.mt-modepop [role=radio]')][0].click()); await sleep(200);
+  await page.click('[data-cluster=mode]'); await page.evaluate(() => document.querySelector('.mt-modepop [data-item=now]').click()); await sleep(200);
   assert.match(await iconOf(), /lucide-clock/);
   // "מצב": פקד צמוד עם שתי אפשרויות; בחירה סוגרת ומחליפה אייקון; Esc סוגר ומחזיר פוקוס
   const icon0 = await page.$eval('[data-cluster=mode] svg', (e) => e.getAttribute('class'));
   await page.click('[data-cluster=mode]'); await page.waitForSelector('.mt-modepop');
   const pop = await rect('.mt-modepop');
   const btnR = await rect('[data-cluster=mode]');
-  assert.ok(pop.t >= btnR.b && pop.t - btnR.b <= 8 && pop.l < btnR.r && pop.r > btnR.l, `[${w}] הפקד לא צמוד לכפתור`);
-  assert.deepEqual(await page.$$eval('.mt-modepop [role=radio]', (l) => l.map((e) => e.textContent)), ['עכשיו', 'סליידר']);
+  assert.ok(pop.t >= btnR.b && pop.t - btnR.b <= 12 && Math.abs((pop.l + pop.r) / 2 - (btnR.l + btnR.r) / 2) <= 2, `[${w}] הפקד לא ממורכז מתחת לכפתור: ${JSON.stringify([pop, btnR])}`);
+  // 6ה: אותה תבנית של סרגל כלי המפה: טור, אותו רוחב, אייקון ותווית
+  const barR = await rect('.mt-barwrap .mt-bar');
+  assert.equal(pop.w, barR.w, `[${w}] רוחב עמודה שונה`);
+  assert.ok(Math.abs((pop.t - btnR.b) - (barR.t - (await rect('[data-cluster=tools]')).b)) <= 1, `[${w}] מרווח שונה`);
+  const items2 = await page.$$eval('.mt-modepop button', (l) => l.map((e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, icon: !!e.querySelector('svg'), cap: !!e.querySelector('.ib-caption') }; }));
+  assert.ok(items2.length === 2 && items2[1].t > items2[0].t && items2[1].l === items2[0].l && items2.every((i) => i.icon && i.cap), `[${w}] לא טור: ${JSON.stringify(items2)}`);
+  assert.deepEqual(await page.$$eval('.mt-modepop button', (l) => l.map((e) => e.textContent)), ['עכשיו', 'סליידר']);
   await shot('02-mode-popover');
-  await page.keyboard.press('ArrowLeft'); await page.keyboard.press('Enter'); await sleep(200);
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await sleep(200);
   assert.equal(await page.$('.mt-modepop'), null, `[${w}] בחירה לא סגרה`);
   assert.notEqual(await page.$eval('[data-cluster=mode] svg', (e) => e.getAttribute('class')), icon0, `[${w}] האייקון לא התחלף`);
   assert.equal(await page.evaluate(() => document.activeElement.dataset.cluster), 'mode');
@@ -91,6 +97,9 @@ for (const w of widths) {
   assert.equal(await page.$('.mt-modepop'), null);
   assert.ok(await page.$('.mt-panel'), `[${w}] Esc בפקד המצב סגר את כלי המפה`);
   assert.equal(await page.$eval('.mt-tool[aria-pressed=true]', (e) => e.textContent), 'מרחק');
+  await page.click('[data-cluster=mode]'); await page.waitForSelector('.mt-modepop'); await page.mouse.click(700, 600); await sleep(200);
+  assert.equal(await page.$('.mt-modepop'), null, `[${w}] לחיצה בחוץ לא סגרה`);
+  await page.keyboard.press('Escape'); await sleep(100);
   // "כלי מפה": סוגר ופותח את הסרגל; הכלי הפעיל נשאר
   await page.click('[data-cluster=tools]'); await sleep(200);
   assert.equal(await page.$('.mt-bar'), null);
@@ -137,8 +146,28 @@ for (const w of widths) {
   near(await adjacency('.mt-setbtn', '.mt-setname'), 'כותרת הבורר');
   await page.click('.mt-setbtn'); await page.waitForSelector('.mt-setpop');
   near(await adjacency('.mt-setrow:not(.all)', '.mt-setrow-name'), 'שורות הדרופדאון');
-  const order = await page.$eval('.mt-setrow:not(.all)', (r) => [...r.children].map((c) => ({ k: c.matches('.mt-setrow-x') ? 'x' : c.matches('.mt-setrow-imo') ? 'imo' : c.matches('.mt-swatch') ? 'chip' : 'name', l: c.getBoundingClientRect().left })).sort((a, b) => a.l - b.l).map((c) => c.k));
-  assert.deepEqual(order, ['x', 'imo', 'chip', 'name'], `[${w}] סדר השורה`);
+  const order = await page.$eval('.mt-setrow:not(.all)', (r) => [...r.children].map((c) => ({ k: c.matches('.mt-setrow-x') ? 'x' : c.matches('.mt-swatch') ? 'chip' : c.matches('.mt-setrow-name') ? 'name' : 'other', l: c.getBoundingClientRect().left })).sort((a, b) => a.l - b.l).map((c) => c.k));
+  assert.deepEqual(order, ['chip', 'name', 'x'], `[${w}] סדר השורה`);
+  const edges = await page.evaluate(() => {
+    const box = (s) => document.querySelector(s).getBoundingClientRect();
+    const row = box('.mt-setrow:not(.all)'), btn = box('.mt-setbtn'), foot = box('.mt-setfoot'), clear = box('.mt-setfoot button'), all = box('.mt-setrow.all'), on = getComputedStyle(document.querySelector('.mt-setrow.on'));
+    return { chip: box('.mt-setrow:not(.all) .mt-swatch').left - row.left, x: row.right - box('.mt-setrow:not(.all) .mt-setrow-x').right, btnChip: box('.mt-setbtn .mt-swatch').left - btn.left, arrow: btn.right - box('.mt-setbtn > svg:last-child').right, allIcon: box('.mt-setrow.all svg').left - all.left, allText: document.querySelector('.mt-setrow.all').textContent, clearRight: foot.right - clear.right, clearLeft: clear.left - foot.left, bar: [on.borderLeftColor, on.borderRightColor], popText: document.querySelector('.mt-setpop ul').innerText, label: document.querySelector('.mt-setrow:not(.all)').getAttribute('aria-label') };
+  });
+  assert.ok(edges.chip <= 16 && edges.x <= 16 && edges.btnChip <= 12 && edges.arrow <= 12 && edges.allIcon <= 16, `[${w}] יישור: ${JSON.stringify(edges)}`);
+  assert.ok(edges.clearRight < edges.clearLeft, `[${w}] "הסר הכול" לא מימין`);
+  assert.equal(edges.allText, 'ALL VESSELS');
+  assert.equal(edges.bar[0], await tokenColor('--ui-active-line'), `[${w}] הפס לא משמאל`);
+  assert.doesNotMatch(edges.popText, /IMO|\d{7}/, `[${w}] IMO גלוי ברשימה`);
+  assert.match(edges.label, /, IMO \d{7}$/);
+  await page.hover('.mt-setrow:not(.all)'); await page.waitForSelector('.mt-settip');
+  const tipR = await rect('.mt-settip'); const popR = await rect('.mt-setpop'); const rowR = await rect('.mt-setrow:not(.all)');
+  assert.ok(tipR.l >= popR.r && tipR.r <= w && Math.abs((tipR.t + tipR.b) / 2 - (rowR.t + rowR.b) / 2) <= 2, `[${w}] טולטיפ IMO: ${JSON.stringify([tipR, popR, rowR])}`);
+  assert.match(await page.$eval('.mt-settip', (e) => e.textContent), /^IMO \d{7}$/);
+  await shot('00-dropdown-tooltip');
+  await page.mouse.move(5, 500); await sleep(150);
+  assert.equal(await page.$('.mt-settip'), null);
+  await page.keyboard.press('ArrowDown'); await sleep(100);
+  assert.ok(await page.$('.mt-settip'), `[${w}] אין טולטיפ במקלדת`);
   await shot('00-dropdown-chip');
   await page.keyboard.press('Escape'); await sleep(150);
   await page.click('.mt-acc-head').catch(() => {});

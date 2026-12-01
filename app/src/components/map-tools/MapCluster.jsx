@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CircleHelp, Clock, SlidersHorizontal, Wrench } from 'lucide-react';
 import IconButton from '../../ui/IconButton';
+import ToolColumn from '../../ui/ToolColumn';
 
 /** מצבי המפה (שלב 6ג, משוריין: הבחירה משנה רק את אייקון הכפתור; אין עדיין התנהגות) */
 export const MAP_MODES = [
@@ -8,7 +9,7 @@ export const MAP_MODES = [
   { id: 'slider', label: 'סליידר', icon: SlidersHorizontal },
 ];
 
-/** "מצב": הכפתור מציג את אייקון המצב הנוכחי; לחיצה פותחת פקד segmented צמוד עם שתי אפשרויות, ובחירה סוגרת אותו */
+/** "מצב": הכפתור מציג את אייקון המצב הנוכחי; לחיצה פותחת מתחתיו טור (אותה תבנית כמו סרגל כלי המפה) עם שתי אפשרויות, ובחירה סוגרת אותו */
 function ModeButton() {
   const [mode, setMode] = useState('now');
   const [open, setOpen] = useState(false);
@@ -17,7 +18,7 @@ function ModeButton() {
   const cur = MAP_MODES.find((m) => m.id === mode);
   useEffect(() => {
     if (!open) return undefined;
-    box.current?.querySelector('[role=radio][aria-checked=true]')?.focus();
+    box.current?.querySelector('.mt-modepop [aria-pressed=true]')?.focus();
     const down = (e) => { if (!box.current?.contains(e.target)) setOpen(false); };
     document.addEventListener('mousedown', down);
     return () => document.removeEventListener('mousedown', down);
@@ -25,26 +26,19 @@ function ModeButton() {
   const close = () => { setOpen(false); btn.current?.focus(); };
   const choose = (id) => { setMode(id); close(); };
   const key = (e) => {
-    const radios = [...e.currentTarget.querySelectorAll('[role=radio]')];
-    const i = radios.indexOf(document.activeElement);
+    const items = [...e.currentTarget.querySelectorAll('button')];
+    const i = items.indexOf(document.activeElement);
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
-    else if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) { e.preventDefault(); radios[(i + 1) % radios.length]?.focus(); } // שתי אפשרויות: כל חץ עובר לשנייה
-    else if (e.key === 'Tab') setOpen(false);
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus(); }
   };
+  // Tab עובר בין הפריטים כרגיל; הפקד נסגר כשהפוקוס יוצא ממנו
+  const blur = (e) => { if (e.relatedTarget && !box.current?.contains(e.relatedTarget)) setOpen(false); };
   return (
-    <div className="mt-mode" ref={box}>
+    <div className="mt-mode" ref={box} onBlur={blur}>
       <IconButton buttonRef={btn} icon={cur.icon} label={`מצב: ${cur.label}`} data-cluster="mode" aria-haspopup="true" aria-expanded={open} pressed={open} onClick={() => setOpen((v) => !v)} />
       {open && (
-        <div className="mt-popmenu mt-seg mt-modepop" role="radiogroup" aria-label="מצב המפה" onKeyDown={key}>
-          {MAP_MODES.map((m) => {
-            const Icon = m.icon;
-            return (
-              <button key={m.id} type="button" role="radio" aria-checked={mode === m.id} aria-current={mode === m.id || undefined} tabIndex={mode === m.id ? 0 : -1} className={mode === m.id ? 'active' : ''} onClick={() => choose(m.id)}>
-                <Icon size={16} aria-hidden="true" />{m.label}
-              </button>
-            );
-          })}
-        </div>
+        <ToolColumn className="mt-popmenu mt-modepop" role="group" label="מצב המפה" onKeyDown={key}
+          items={MAP_MODES.map((m) => ({ ...m, pressed: mode === m.id, onClick: () => choose(m.id) }))} />
       )}
     </div>
   );

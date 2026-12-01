@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, Hexagon, Layers, Mountain, Navigation, Radius, Route, Ruler, ScanSearch, Target, Timer, X } from 'lucide-react';
 import Button from '../../ui/Button';
 import { Ltr, Mono, Num } from '../../ui/Ltr';
 import IconButton from '../../ui/IconButton';
+import ToolColumn from '../../ui/ToolColumn';
 import ToolOverflow from './ToolOverflow';
 import { splitTools } from '../../map/toolOverflow';
 import VesselTag from '../../ui/VesselTag';
@@ -26,29 +27,27 @@ export const VESSEL_TOOLS = [
   { id: 'arrival', label: 'חישוב הגעה', icon: Navigation },
 ];
 
-/** סרגל כלים כלליים, אנכי, מעוגן מתחת לכפתור "כלי מפה" שבאשכול העליון. אייקון ותווית גלויה (IconButton עם caption). */
+/** סרגל כלים כלליים, אנכי, מעוגן מתחת לכפתור "כלי מפה" שבאשכול העליון. אייקון ותווית גלויה (ToolColumn, משותף עם פקד "מצב"). */
 export function GeneralToolbar({ active, onPick, canClear, onClear }) {
-  return (
-    <nav className="mt-bar" aria-label="כלי מפה">
-      {GENERAL_TOOLS.map((t) => (
-        <IconButton key={t.id} icon={t.icon} label={t.label} caption={t.label} className="mt-tool" pressed={active === t.id} onClick={() => onPick(t.id)} />
-      ))}
-      {canClear && <IconButton icon={X} label="נקה הכול" caption="נקה הכול" className="mt-tool mt-clear" onClick={onClear} />}
-    </nav>
-  );
+  const items = GENERAL_TOOLS.map((t) => ({ ...t, pressed: active === t.id, onClick: () => onPick(t.id) }));
+  if (canClear) items.push({ id: 'clear', label: 'נקה הכול', icon: X, className: 'mt-clear', onClick: onClear });
+  return <ToolColumn as="nav" label="כלי מפה" items={items} />;
 }
 const LIMIT_TEXT = `אפשר לבחור עד ${MAX_VESSELS} כלים. הסירי כלי כדי להוסיף`;
 
 /**
- * בורר הכלים (שלב 6ב): כפתור 32px (ריבוע צבע, שם הכלי הפעיל, חץ) ורשימה עם ניווט מקלדת מלא. שורה ראשונה "כל הכלים"
- * (הכלים חלים על כל הסט), ואחריה כלי הסט בלבד: ריבוע צבע, שם, IMO ו-×. אין בו דרך להוסיף כלי (מוסיפים בלחיצה במפה, בחיפוש או בכתובת).
+ * בורר הכלים (שלבים 6ב ו-6ה): כפתור 32px (ריבוע צבע, שם הכלי הפעיל, חץ) ורשימה עם ניווט מקלדת מלא. שורה ראשונה "ALL VESSELS"
+ * (הכלים חלים על כל הסט), ואחריה כלי הסט בלבד: ריבוע צבע, שם ו-×. תוכן הכלים באנגלית ולכן הכפתור והשורות משמאל לימין.
+ * IMO לא מוצג: רק בטולטיפ של השורה (ריחוף ומקלדת) וב-aria-label. אין דרך להוסיף כלי מהבורר (מוסיפים במפה, בחיפוש או בכתובת).
  * הכלי הפעיל מסומן ברקע, בפס בקצה ההתחלה וב-aria-current, לא בצבע בלבד.
  */
 function VesselPicker({ vessels, activeId, colors, mode, onSelectAll, onFocus, onRemove, onClear }) {
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
+  const [tipOn, setTipOn] = useState(false); // טולטיפ IMO: בריחוף על שורה או בניווט מקלדת
   const btn = useRef(null);
   const box = useRef(null);
+  const tip = useRef(null);
   const listId = useId();
   const all = mode === 'all';
   const active = vessels.find((v) => v.id === activeId) ?? vessels[0];
@@ -59,7 +58,15 @@ function VesselPicker({ vessels, activeId, colors, mode, onSelectAll, onFocus, o
     document.addEventListener('mousedown', down);
     return () => document.removeEventListener('mousedown', down);
   }, [open]);
-  const openList = () => { setHi(all ? 0 : Math.max(0, options.findIndex((o) => o.key === activeId))); setOpen(true); };
+  const openList = () => { setHi(all ? 0 : Math.max(0, options.findIndex((o) => o.key === activeId))); setTipOn(false); setOpen(true); };
+  const tipVessel = open && tipOn ? options[hi]?.v : null;
+  // הטולטיפ יושב מחוץ לאזור הגלילה (כדי שלא ייחתך), מימין לרשימה ובגובה השורה
+  useLayoutEffect(() => {
+    if (!open || !options[hi]) return;
+    const row = document.getElementById(`${listId}-${options[hi].key}`);
+    row?.scrollIntoView({ block: 'nearest' });
+    if (row && tip.current) tip.current.style.top = `${row.offsetTop - row.parentElement.scrollTop + row.offsetHeight / 2}px`;
+  }, [open, hi, tipOn, options.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const close = () => { setOpen(false); btn.current?.focus(); };
   const choose = (o) => {
     if (!o) return;
@@ -68,41 +75,41 @@ function VesselPicker({ vessels, activeId, colors, mode, onSelectAll, onFocus, o
   };
   const key = (e) => {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
-    else if (e.key === 'ArrowDown') { e.preventDefault(); setHi((i) => Math.min(options.length - 1, i + 1)); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); setHi((i) => Math.max(0, i - 1)); }
-    else if (e.key === 'Home') { e.preventDefault(); setHi(0); }
-    else if (e.key === 'End') { e.preventDefault(); setHi(options.length - 1); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); setTipOn(true); setHi((i) => Math.min(options.length - 1, i + 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setTipOn(true); setHi((i) => Math.max(0, i - 1)); }
+    else if (e.key === 'Home') { e.preventDefault(); setTipOn(true); setHi(0); }
+    else if (e.key === 'End') { e.preventDefault(); setTipOn(true); setHi(options.length - 1); }
     else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(options[hi]); }
     else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); const o = options[hi]; if (o?.v) { onRemove(o.v.id); setHi((i) => Math.max(0, i - 1)); } }
   };
   if (!active) return null;
   return (
     <div className="mt-setdd" ref={box}>
-      <button ref={btn} type="button" className="mt-setbtn" aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? listId : undefined}
-        aria-label={`בורר כלים. נבחר: ${all ? 'כל הכלים' : active.name}`}
+      <button ref={btn} type="button" dir="ltr" className="mt-setbtn" aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? listId : undefined}
+        aria-label={`בורר כלים. נבחר: ${all ? 'ALL VESSELS' : active.name}`}
         onClick={() => (open ? close() : openList())}
         onKeyDown={(e) => { if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); openList(); } }}>
         {all ? (
-          <><Layers size={16} aria-hidden="true" /><span className="mt-setname">כל הכלים</span></>
+          <><Layers size={16} aria-hidden="true" /><span className="mt-setname">ALL VESSELS</span></>
         ) : (
-          <><Ltr className="mt-setname">{active.name}</Ltr><VesselTag index={colors[active.id] ?? 0} /></>
+          <><VesselTag index={colors[active.id] ?? 0} /><Ltr className="mt-setname">{active.name}</Ltr></>
         )}
         <ChevronDown size={16} aria-hidden="true" />
       </button>
       {open && (
         <div className="mt-vpop mt-setpop">
           <ul id={listId} className="mt-setlist" role="listbox" aria-label="כלים בסט" tabIndex={0} aria-activedescendant={options[hi] ? `${listId}-${options[hi].key}` : undefined}
-            onKeyDown={key} ref={(el) => { if (el && !el.contains(document.activeElement)) el.focus(); }}>
+            onKeyDown={key} onMouseLeave={() => setTipOn(false)} onScroll={() => setTipOn(false)} ref={(el) => { if (el && !el.contains(document.activeElement)) el.focus(); }}>
             {options.map((o, i) => {
               const selected = o.v ? !all && o.v.id === activeId : all;
               return (
-                <li key={o.key} id={`${listId}-${o.key}`} role="option" aria-selected={selected} aria-current={selected || undefined}
-                  className={`mt-setrow${i === hi ? ' hi' : ''}${selected ? ' on' : ''}${o.v ? '' : ' all'}`} onMouseEnter={() => setHi(i)} onClick={() => choose(o)}>
+                <li key={o.key} id={`${listId}-${o.key}`} dir="ltr" role="option" aria-selected={selected} aria-current={selected || undefined}
+                  aria-label={o.v ? `${o.v.name}, IMO ${o.v.imo}` : 'ALL VESSELS'}
+                  className={`mt-setrow${i === hi ? ' hi' : ''}${selected ? ' on' : ''}${o.v ? '' : ' all'}`} onMouseEnter={() => { setHi(i); setTipOn(true); }} onClick={() => choose(o)}>
                   {o.v ? (
                     <>
-                      <Ltr className="mt-setrow-name">{o.v.name}</Ltr>
                       <VesselTag index={colors[o.v.id] ?? 0} />
-                      <span className="mt-setrow-imo"><Mono>IMO {o.v.imo}</Mono></span>
+                      <Ltr className="mt-setrow-name">{o.v.name}</Ltr>
                       <button type="button" tabIndex={-1} className="mt-setrow-x" aria-label={`הסר ${o.v.name} מהסט`} onClick={(e) => { e.stopPropagation(); onRemove(o.v.id); }}>
                         <X size={16} aria-hidden="true" />
                       </button>
@@ -110,14 +117,14 @@ function VesselPicker({ vessels, activeId, colors, mode, onSelectAll, onFocus, o
                   ) : (
                     <>
                       <Layers size={20} aria-hidden="true" />
-                      <span className="mt-setrow-name">כל הכלים</span>
-                      {selected && <span className="mt-setrow-picked">נבחר</span>}
+                      <span className="mt-setrow-name">ALL VESSELS</span>
                     </>
                   )}
                 </li>
               );
             })}
           </ul>
+          {tipVessel && <span ref={tip} role="tooltip" className="mt-settip" dir="ltr">IMO {tipVessel.imo}</span>}
           <div className="mt-setfoot"><Button variant="text" size="sm" onClick={() => { onClear(); setOpen(false); }}>הסר הכול</Button></div>
         </div>
       )}

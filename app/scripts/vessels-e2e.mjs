@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 
 const BASE = process.env.BASE ?? 'http://localhost:5173';
-const OUT = process.argv[2] ?? 'audit-screenshots/stage6b-vessel-dropdown';
+const OUT = process.argv[2] ?? 'audit-screenshots/stage6e-vessel-dropdown-ltr';
 const widths = (process.argv[3] ?? '1920').split(',').map(Number);
 fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -30,7 +30,7 @@ for (const w of widths) {
   const open = async () => { if (!(await isOpen())) await page.click('.mt-setbtn'); await page.waitForSelector('.mt-setpop'); };
   const closePop = async () => { if (await isOpen()) { await page.keyboard.press('Escape'); await sleep(100); } };
   /** שורות הסט בבורר: [{ name, bg, selected, current, text }] */
-  const setRows = () => page.evaluate(() => [...document.querySelectorAll('.mt-setrow:not(.all)')].map((r) => { const t = r.querySelector('.mt-swatch'); return { name: r.querySelector('.mt-setrow-name').textContent, bg: getComputedStyle(t).backgroundColor, tag: t.textContent, selected: r.getAttribute('aria-selected') === 'true', current: r.getAttribute('aria-current') === 'true', text: r.textContent, x: !!r.querySelector('.mt-setrow-x'), imo: /IMO \d+/.test(r.textContent) }; }));
+  const setRows = () => page.evaluate(() => [...document.querySelectorAll('.mt-setrow:not(.all)')].map((r) => { const t = r.querySelector('.mt-swatch'); return { name: r.querySelector('.mt-setrow-name').textContent, bg: getComputedStyle(t).backgroundColor, tag: t.textContent, selected: r.getAttribute('aria-selected') === 'true', current: r.getAttribute('aria-current') === 'true', text: r.textContent, x: !!r.querySelector('.mt-setrow-x'), imo: /, IMO \d+$/.test(r.getAttribute('aria-label')), visibleImo: /IMO|\d{7}/.test(r.textContent) }; }));
   /** הוספה בדרך הקיימת: כניסה עם ?v= (כמו לחיצה במפה או בחיפוש) */
   const add = async (id) => { await closePop(); await page.evaluate((v) => { window.history.pushState({}, '', `/?v=${v}`); window.dispatchEvent(new PopStateEvent('popstate')); }, id); await sleep(300); };
   const limit = () => page.$eval('.mt-vlimit', (e) => ({ text: e.textContent, live: e.getAttribute('aria-live'), inside: !!e.closest('.mt-vbar') }));
@@ -46,14 +46,14 @@ for (const w of widths) {
   await open();
   await clean('כלי אחד');
   assert.equal((await setRows()).length, 1, `[${w}] הבורר מציג כלים שלא נבחרו`);
-  assert.equal(await page.$eval('.mt-setrow', (e) => e.textContent.trim()), 'כל הכלים');
+  assert.equal(await page.$eval('.mt-setrow', (e) => e.textContent.trim()), 'ALL VESSELS');
   await closePop();
   for (let i = 2; i <= 10; i++) await add(`v${i}`);
   await open();
   let rows = await setRows();
   assert.equal(rows.length, 10);
   assert.deepEqual(rows.map((r) => r.bg), HEX.map(rgb), `[${w}] צבעים לפי ההקצאה`);
-  assert.ok(rows.every((r) => r.x && r.imo && r.name), `[${w}] שורה בלי ×, IMO או שם`);
+  assert.ok(rows.every((r) => r.x && r.imo && r.name && !r.visibleImo), `[${w}] שורה בלי ×, IMO ב-aria-label או שם, או IMO גלוי`);
   assert.equal((await limit()).text, '', `[${w}] הודעת מגבלה לפני ניסיון`);
   // קבלה 4: הכלי הפעיל מובחן בלי להסתמך על צבע: aria-current ופס בקצה ההתחלה
   const act = rows.filter((r) => r.current);
@@ -88,11 +88,11 @@ for (const w of widths) {
   assert.ok(!after.some((r) => r.name === removed));
   // "כל הכלים": נבחר בלי ✓, אין כלי מסומן, הכלים חלים על כל הסט
   await page.click('.mt-setrow.all'); await sleep(300);
-  assert.match((await btn()).text, /כל הכלים/);
+  assert.match((await btn()).text, /ALL VESSELS/);
   await open();
   await clean('כל הכלים');
   assert.equal(await page.$eval('.mt-setrow.all', (e) => e.getAttribute('aria-current')), 'true');
-  assert.match(await page.$eval('.mt-setrow.all', (e) => e.textContent), /נבחר/);
+  assert.equal(await page.$eval('.mt-setrow.all', (e) => e.textContent), 'ALL VESSELS');
   assert.equal((await setRows()).filter((r) => r.current || r.selected).length, 0);
   await shot('03-picker-all');
   await closePop();

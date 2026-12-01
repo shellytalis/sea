@@ -31,7 +31,6 @@
 .mt-setlist:not(:focus) .mt-setrow.hi { outline: none; }
 .mt-setrow.on { background: var(--accent-bg); border-inline-start-color: var(--ui-active-line); } /* הכלי הפעיל: רקע ופס בקצה ההתחלה (ולא צבע בלבד: גם aria-current) */
 .mt-setrow-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-md); font-weight: 600; text-align: start; }
-.mt-setrow-imo { font-size: var(--fs-sm); color: var(--text-secondary); white-space: nowrap; }
 .mt-setrow-x { flex: none; width: var(--control-h-sm); height: var(--control-h-sm); display: grid; place-items: center; background: none; border: 0; border-radius: var(--radius-md); color: var(--text-secondary); }
 .mt-setrow-x:hover { background: var(--border); color: var(--text-primary); }
 .mt-setfoot { display: flex; padding: var(--space-1) var(--space-2); border-top: 1px solid var(--border); }
@@ -99,7 +98,6 @@
 
 /* בורר הכלים: שורת "כל הכלים" עם מפריד, והודעת המגבלה באזור הכלים (שלב 6ב) */
 .mt-setrow.all { border-bottom: 1px solid var(--border-strong); border-radius: 0; margin-bottom: var(--space-1); color: var(--text-primary); }
-.mt-setrow-picked { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--fs-sm); color: var(--accent-text); }
 .mt-vlimit { margin: 0; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text-primary); }
 .mt-vlimit:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; } /* אזור ה-aria-live קיים תמיד, ולא תופס מקום כשהוא ריק */
 /* כשההודעה מוצגת הסרגל גבוה יותר: הפאנלים נעצרים מעליו */
@@ -120,8 +118,6 @@
 .mt-bar .mt-clear { border-top-color: var(--border-strong); }
 .mt-popmenu { position: absolute; z-index: var(--z-popover); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-pop); }
 .mt-mode, .mt-more { position: relative; display: inline-flex; }
-.mt-seg.mt-modepop { inset-block-start: calc(100% + var(--space-1)); inset-inline-start: 0; grid-template-columns: repeat(2, auto); width: max-content; }
-.mt-modepop button { display: inline-flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-3); font-size: var(--fs-sm); }
 .mt-moremenu { inset-block-end: calc(100% + var(--space-1)); inset-inline-end: 0; display: grid; min-width: 160px; padding: var(--space-1); }
 .mt-menuitem { display: flex; align-items: center; gap: var(--space-2); height: var(--control-h-sm); padding: 0 var(--space-2); background: none; border: 0; border-radius: var(--radius-sm); color: var(--text-primary); font-size: var(--fs-sm); text-align: start; white-space: nowrap; }
 .mt-menuitem:hover, .mt-menuitem:focus-visible { background: var(--surface-raised); }
@@ -129,6 +125,12 @@
 
 /* שלב 6ד: ריבוע הצבע צמוד לשם (משמאלו); שאר פרטי השורה נדחקים לקצה */
 .mt-setbtn > svg:last-child { margin-inline-start: auto; }
-.mt-setrow-imo { margin-inline-start: auto; }
 .mt-setrow.all .mt-setrow-name { flex: 1; }
 .mt-acc-head .mt-acc-count { margin-inline-start: auto; }
+
+/* שלב 6ה: תוכן הכלים באנגלית: הכפתור, השורות והמקרא משמאל לימין (ריבוע צבע ואז שם). הטקסטים בעברית נשארים RTL */
+.mt-setrow-x { margin-inline-start: auto; }
+.mt-settip { position: absolute; z-index: var(--z-popover); left: calc(100% + var(--space-2)); transform: translateY(-50%); height: var(--space-5); display: inline-flex; align-items: center; padding: 0 var(--space-2); background: var(--surface-raised); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); color: var(--text-primary); font-family: var(--mono); font-size: var(--fs-xs); white-space: nowrap; pointer-events: none; } /* left פיזי: מימין לרשימה ה-LTR */
+.mt-compare tbody th[scope='row'] { text-align: left; }
+/* פקד "מצב": אותה עמודה כמו סרגל כלי המפה (ToolColumn, .mt-bar, 56px), ממורכזת מתחת לכפתור ובאותו מרווח */
+.mt-bar.mt-modepop { position: absolute; inset-block-start: calc(100% + var(--space-2)); inset-inline-start: calc((var(--control-h) - 56px) / 2); max-height: none; box-shadow: var(--shadow-pop); }

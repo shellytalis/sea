@@ -367,7 +367,7 @@ export default function DesignPage() {
             </nav>
             <section className="mt-vbar" style={{ position: 'static', maxWidth: 'none' }} aria-label="סרגל כלי שיט (דוגמה)">
               <div className="mt-vrow">
-                <span className="mt-setdd"><span className="mt-setbtn"><span className="mt-swatch vi-0" aria-hidden="true" /><span className="mt-setname" dir="ltr">GULF PIONEER</span><ChevronDown size={16} aria-hidden="true" /></span></span>
+                <span className="mt-setdd"><span className="mt-setbtn"><span className="mt-setname" dir="ltr">GULF PIONEER</span><span className="mt-swatch vi-0" aria-hidden="true" /><ChevronDown size={16} aria-hidden="true" /></span></span>
                 <span className="mt-setdd"><span className="mt-setbtn"><Layers size={16} aria-hidden="true" /><span className="mt-setname">כל הכלים</span><ChevronDown size={16} aria-hidden="true" /></span></span>
                 <span className="mt-daterange"><span className="mt-datebtn"><Calendar size={16} aria-hidden="true" /><span dir="ltr">07.11 – 08.11.2026</span></span></span>
               </div>
@@ -399,7 +399,7 @@ export default function DesignPage() {
 
         <section>
           <h2>כפתור אייקון ופקדי מפה (שלב 6ג)<SpecNote tag>הצעה</SpecNote></h2>
-          <p className="entity-note">רכיב אחד לכל כפתורי האייקון (<bdi dir="ltr">ui/IconButton</bdi>): בסרגל כלי השיט, באשכול העליון ובסרגל האנכי. מצבים: רגיל (שקוף), ריחוף (מסגרת עדינה), פוקוס מקלדת (טבעת), לחוץ (רקע <bdi dir="ltr">--accent-bg</bdi> וקו קצר מתחת לאייקון, <bdi dir="ltr">aria-pressed</bdi>), חלקי (<bdi dir="ltr">mixed</bdi>, קו מקווקו) ומושבת (<bdi dir="ltr">aria-disabled</bdi>, ניגודיות מופחתת וטולטיפ עם הסיבה). בלי תווית: <bdi dir="ltr">aria-label</bdi> וטולטיפ בריחוף ובפוקוס אחרי 250ms.</p>
+          <p className="entity-note">רכיב אחד לכל כפתורי האייקון (<bdi dir="ltr">ui/IconButton</bdi>): בסרגל כלי השיט, באשכול העליון ובסרגל האנכי. מצבים: רגיל (שקוף), ריחוף (מסגרת עדינה), פוקוס מקלדת (טבעת), לחוץ או פתוח (שלב 6ד, אותו סימון בכל הפקדים ובבוררי segmented: רקע <bdi dir="ltr">--accent-bg</bdi> וקו קצר בטוקן <bdi dir="ltr">--ui-active-line</bdi>, <bdi dir="ltr">aria-pressed</bdi> או <bdi dir="ltr">aria-current</bdi>), חלקי (<bdi dir="ltr">mixed</bdi>, קו מקווקו) ומושבת (<bdi dir="ltr">aria-disabled</bdi>, ניגודיות מופחתת וטולטיפ עם הסיבה). בלי תווית: <bdi dir="ltr">aria-label</bdi> וטולטיפ בריחוף ובפוקוס אחרי 250ms.</p>
           <div className="ds-row" style={{ gap: 12, alignItems: 'center' }}>
             <IconButton icon={Target} label="רגיל" />
             <IconButton icon={Route} label="לחוץ" pressed />

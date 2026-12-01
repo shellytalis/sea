@@ -362,8 +362,8 @@ export default function DesignPage() {
             </nav>
             <section className="mt-vbar" style={{ position: 'static', maxWidth: 'none' }} aria-label="סרגל כלי שיט (דוגמה)">
               <div className="mt-vrow">
-                <span className="mt-setdd"><span className="mt-setbtn"><span className="mt-swatch vi-0">1</span><Shape risk="critical" /><span className="mt-setname" dir="ltr">GULF PIONEER</span><span className="mt-setcount">3</span><ChevronDown size={16} aria-hidden="true" /></span></span>
-                <span className="mt-setdd"><span className="mt-setbtn"><Layers size={16} aria-hidden="true" /><span className="mt-setname">כל הכלים</span><span className="mt-setcount">3</span><ChevronDown size={16} aria-hidden="true" /></span></span>
+                <span className="mt-setdd"><span className="mt-setbtn"><span className="mt-swatch vi-0" aria-hidden="true" /><span className="mt-setname" dir="ltr">GULF PIONEER</span><ChevronDown size={16} aria-hidden="true" /></span></span>
+                <span className="mt-setdd"><span className="mt-setbtn"><Layers size={16} aria-hidden="true" /><span className="mt-setname">כל הכלים</span><ChevronDown size={16} aria-hidden="true" /></span></span>
                 <span className="mt-daterange"><span className="mt-datebtn"><Calendar size={16} aria-hidden="true" /><span dir="ltr">07.11 – 08.11.2026</span></span></span>
               </div>
               <div className="mt-vrow">
@@ -387,8 +387,8 @@ export default function DesignPage() {
             <label className="ui-check"><input type="checkbox" defaultChecked /><span>סימוני זמן</span></label>
             <span className="ui-chip tag">נתוני דמה</span>
           </div>
-          <div className="ds-row" style={{ gap: 8, marginTop: 16 }} aria-label="צבעי כלים בסט">{[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => <span key={i} className={'mt-swatch vi-' + i}>{i + 1}</span>)}</div>
-          <p className="ds-note">קריאה: ערך 16/600 ואחריו יחידה 12 משנית, בתוך bdi ltr ("716.92 NM"); משך בעברית בלי אפסים. בקרת יחידות אחת (select 32px) בכותרת הפאנל. תיבת סימון של מערכת העיצוב (16px, מסגרת 2px). סט כלי שיט: עד 10 כלים בזיכרון האפליקציה (לא ב-URL); בורר כלים (שורה ראשונה "כל הכלים" עם אייקון ומפריד, בלי צבע ומספר: הכלים חלים על כל הסט; בחירה בכלי מסירה אותה ומחילה עליו בלבד; כלים שאינם בסט מתחת, להוספה; בסט מלא הם מושבתים עם "אפשר לבחור עד 10 כלים" ב-aria-live, בלי toast), טווח תאריכים למסלול; מעגלי קרבה, מסלול והגעה הם שכבות מקבילות (הפעיל באטימות מלאה, האחרים 70%). צבעים (Dark): <bdi dir="ltr">--map-draw #4dd3ff</bdi>, <bdi dir="ltr">--map-vessel-1..10</bdi> (הקצאה: הפנוי הנמוך ביותר; משתחרר בהסרה), בנוסף מספר 1–10 בתג ובתוויות המפה, שם ודפוס קו לכל כלי, הילה <bdi dir="ltr">--map-halo</bdi> 3px, ידית 8px לבנה עם טבעת accent. קרבה ידועה לצבעי החומרה ולפעילויות: ראו DESIGN.md. Light: TODO.</p>
+          <div className="ds-row" style={{ gap: 8, marginTop: 16 }} aria-label="צבעי כלים בסט">{[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => <span key={i} className={'mt-swatch vi-' + i} />)}</div>
+          <p className="ds-note">קריאה: ערך 16/600 ואחריו יחידה 12 משנית, בתוך bdi ltr ("716.92 NM"); משך בעברית בלי אפסים. בקרת יחידות אחת (select 32px) בכותרת הפאנל. תיבת סימון של מערכת העיצוב (16px, מסגרת 2px). סט כלי שיט: עד 10 כלים בזיכרון האפליקציה (לא ב-URL); בורר כלים (שלב 6ב): שורה ראשונה "כל הכלים" (הכלים חלים על כל הסט, מסומנת "נבחר"), ואחריה כלי הסט בלבד: ריבוע צבע, שם, IMO ו-×, בלי מספרים, בלי ✓ ובלי הוספה מתוך הבורר; בכותרת הבורר ריבוע צבע, שם וחץ; הכלי הפעיל ברקע, בפס בקצה ההתחלה וב-aria-current; בסט מלא ניסיון להוסיף מציג באזור הכלים "אפשר לבחור עד 10 כלים. הסירי כלי כדי להוסיף" (aria-live, בלי toast); טווח תאריכים למסלול; מעגלי קרבה, מסלול והגעה הם שכבות מקבילות (הפעיל באטימות מלאה, האחרים 70%). צבעים (Dark): <bdi dir="ltr">--map-draw #4dd3ff</bdi>, <bdi dir="ltr">--map-vessel-1..10</bdi> (הקצאה: הפנוי הנמוך ביותר; משתחרר בהסרה), ובנוסף שם הכלי תמיד לצד הצבע, תווית שם במפה ודפוס קו לכל כלי, הילה <bdi dir="ltr">--map-halo</bdi> 3px, ידית 8px לבנה עם טבעת accent. קרבה ידועה לצבעי החומרה ולפעילויות: ראו DESIGN.md. Light: TODO.</p>
         </section>
 
         <section>

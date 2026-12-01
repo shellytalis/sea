@@ -1,15 +1,14 @@
 /**
- * בדיקת דפדפן לשלב 6א (צבעי כלים ושורת "כל הכלים") + צילומי מסך. דורשת שרת פיתוח רץ ו-Chrome ו-puppeteer-core
- * (`npm i --no-save puppeteer-core`). הרצה: node scripts/vessels-e2e.mjs [outDir] [widths]
- * בודקת את קבלה 1-6: 10 צבעים לפי הטבלה, הסרת כלי 3 ושחרור הצבע, "כל הכלים" מול כלי בודד, מגבלת 10 עם הסבר מוכרז ובלי toast,
- * בלי טאבים, שם לא חתוך, וסדר לפי מספר.
+ * בדיקת דפדפן לבורר הכלים (שלבים 6א ו-6ב) + צילומי מסך. דורשת שרת פיתוח רץ ו-Chrome ו-puppeteer-core (`npm i --no-save puppeteer-core`).
+ * הרצה: node scripts/vessels-e2e.mjs [outDir] [widths]. בודקת את קבלה 1-6 של 6ב: בלי מספרים, ✓, "הוספה לסט" ומועמדים; כותרת בלי מונה; ×, IMO,
+ * שם וריבוע צבע ושחרור צבע; כלי פעיל שאינו מובחן בצבע בלבד; הודעת מגבלה באזור הכלים; "כל הכלים", "הסר הכול" ומסלול.
  */
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 
 const BASE = process.env.BASE ?? 'http://localhost:5173';
-const OUT = process.argv[2] ?? 'audit-screenshots/stage6a-vessel-colors';
+const OUT = process.argv[2] ?? 'audit-screenshots/stage6b-vessel-dropdown';
 const widths = (process.argv[3] ?? '1920').split(',').map(Number);
 fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -30,108 +29,97 @@ for (const w of widths) {
   const isOpen = () => page.$('.mt-setpop').then(Boolean);
   const open = async () => { if (!(await isOpen())) await page.click('.mt-setbtn'); await page.waitForSelector('.mt-setpop'); };
   const closePop = async () => { if (await isOpen()) { await page.keyboard.press('Escape'); await sleep(100); } };
-  /** שורות הסט: [{n, name, bg, selected}] */
-  const setRows = () => page.evaluate(() => [...document.querySelectorAll('.mt-setrow')].filter((r) => r.querySelector('.mt-swatch:not(.empty)')).map((r) => { const t = r.querySelector('.mt-swatch'); return { n: Number(t.textContent), name: r.querySelector('.mt-setrow-name').textContent, bg: getComputedStyle(t).backgroundColor, selected: r.getAttribute('aria-selected') === 'true' }; }));
-  const addRows = () => page.evaluate(() => [...document.querySelectorAll('.mt-setrow')].filter((r) => r.querySelector('.mt-swatch.empty')).map((r) => ({ name: r.querySelector('.mt-setrow-name').textContent, disabled: r.getAttribute('aria-disabled') === 'true' })));
-  const addFirst = async () => { await open(); await page.evaluate(() => [...document.querySelectorAll('.mt-setrow')].find((r) => r.querySelector('.mt-swatch.empty')).click()); await sleep(250); };
-  const limit = () => page.$eval('.mt-setlimit', (e) => ({ text: e.textContent, live: e.getAttribute('aria-live') }));
-  const btn = () => page.$eval('.mt-setbtn', (e) => ({ text: e.textContent, truncated: (() => { const n = e.querySelector('.mt-setname'); return n.scrollWidth > n.clientWidth; })() }));
+  /** שורות הסט בבורר: [{ name, bg, selected, current, text }] */
+  const setRows = () => page.evaluate(() => [...document.querySelectorAll('.mt-setrow:not(.all)')].map((r) => { const t = r.querySelector('.mt-swatch'); return { name: r.querySelector('.mt-setrow-name').textContent, bg: getComputedStyle(t).backgroundColor, tag: t.textContent, selected: r.getAttribute('aria-selected') === 'true', current: r.getAttribute('aria-current') === 'true', text: r.textContent, x: !!r.querySelector('.mt-setrow-x'), imo: /IMO \d+/.test(r.textContent) }; }));
+  /** הוספה בדרך הקיימת: כניסה עם ?v= (כמו לחיצה במפה או בחיפוש) */
+  const add = async (id) => { await closePop(); await page.evaluate((v) => { window.history.pushState({}, '', `/?v=${v}`); window.dispatchEvent(new PopStateEvent('popstate')); }, id); await sleep(300); };
+  const limit = () => page.$eval('.mt-vlimit', (e) => ({ text: e.textContent, live: e.getAttribute('aria-live'), inside: !!e.closest('.mt-vbar') }));
+  const btn = () => page.$eval('.mt-setbtn', (e) => ({ text: e.textContent, icons: e.querySelectorAll('svg').length, swatch: !!e.querySelector('.mt-swatch'), truncated: (() => { const n = e.querySelector('.mt-setname'); return n.scrollWidth > n.clientWidth; })() }));
+  /** קבלה 1: בדרופדאון אין מספרים, אין ✓, אין "הוספה לסט" ואין מועמדים */
+  const clean = async (label) => {
+    const r = await page.evaluate(() => { const p = document.querySelector('.mt-setpop'); return { text: p.textContent, check: p.querySelectorAll('svg.lucide-check').length, empty: p.querySelectorAll('.mt-swatch.empty, .mt-setgroup, [aria-disabled]').length, tags: [...p.querySelectorAll('.mt-swatch')].map((e) => e.textContent).join(''), rows: p.querySelectorAll('.mt-setrow:not(.all)').length, shapes: p.querySelectorAll('.mt-setrow:not(.all) svg:not(.lucide-x)').length }; });
+    assert.ok(!r.text.includes('✓') && r.check === 0 && r.shapes === 0, `[${w}] ${label}: סימני ✓ או צורות בבורר ${JSON.stringify(r)}`);
+    assert.ok(!r.text.includes('הוספה לסט') && r.empty === 0 && r.tags === '', `[${w}] ${label}: מועמדים או מספרים ${JSON.stringify(r)}`);
+  };
 
-  assert.equal(await page.$('.mt-modeseg'), null, `[${w}] הטאבים עדיין קיימים`);
+  assert.equal(await page.$('.mt-modeseg'), null);
   await open();
-  assert.equal(await page.$eval('.mt-setrow', (e) => e.textContent.trim()), 'כל הכלים', `[${w}] "כל הכלים" אינה השורה הראשונה`);
-  assert.equal(await page.$('.mt-setrow.all .mt-swatch'), null, `[${w}] ל"כל הכלים" יש תג צבע`);
-  assert.equal((await limit()).text, '', `[${w}] הסבר מגבלה מוקדם מדי`);
-  await shot('01-picker-one-vessel');
+  await clean('כלי אחד');
+  assert.equal((await setRows()).length, 1, `[${w}] הבורר מציג כלים שלא נבחרו`);
+  assert.equal(await page.$eval('.mt-setrow', (e) => e.textContent.trim()), 'כל הכלים');
   await closePop();
-
-  // קבלה 1: עשרה כלים, עשרה צבעים לפי הטבלה
-  for (let i = 0; i < 9; i++) await addFirst();
+  for (let i = 2; i <= 10; i++) await add(`v${i}`);
   await open();
   let rows = await setRows();
-  assert.deepEqual(rows.map((r) => r.n), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], `[${w}] מספרים`);
-  assert.deepEqual(rows.map((r) => r.bg), HEX.map(rgb), `[${w}] צבעים`);
-  // קבלה 4: מושבתים עם הסבר מוכרז, ובלי toast
-  let adds = await addRows();
-  assert.ok(adds.length >= 1 && adds.every((a) => a.disabled), `[${w}] שורות לא מושבתות: ${JSON.stringify(adds)}`);
-  assert.deepEqual(await limit(), { text: 'אפשר לבחור עד 10 כלים', live: 'polite' });
-  await page.evaluate(() => [...document.querySelectorAll('.mt-setrow')].find((r) => r.querySelector('.mt-swatch.empty')).click());
-  await sleep(200);
-  assert.equal((await setRows()).length, 10, `[${w}] נוסף כלי 11`);
-  assert.ok(await isOpen(), `[${w}] לחיצה על שורה מושבתת סגרה את הבורר`);
-  assert.equal(await page.$('.toast'), null, `[${w}] toast`);
-  await page.evaluate(() => { const l = document.querySelector('.mt-setlist'); l.scrollTop = l.scrollHeight; });
-  await shot('02-picker-full-disabled');
+  assert.equal(rows.length, 10);
+  assert.deepEqual(rows.map((r) => r.bg), HEX.map(rgb), `[${w}] צבעים לפי ההקצאה`);
+  assert.ok(rows.every((r) => r.x && r.imo && r.name), `[${w}] שורה בלי ×, IMO או שם`);
+  assert.equal((await limit()).text, '', `[${w}] הודעת מגבלה לפני ניסיון`);
+  // קבלה 4: הכלי הפעיל מובחן בלי להסתמך על צבע: aria-current ופס בקצה ההתחלה
+  const act = rows.filter((r) => r.current);
+  assert.equal(act.length, 1, `[${w}] aria-current: ${act.length}`);
+  const bar = await page.$$eval('.mt-setrow:not(.all)', (l) => l.map((e) => ({ cur: e.getAttribute('aria-current') === 'true', color: getComputedStyle(e).borderInlineStartColor, w: getComputedStyle(e).borderInlineStartWidth })));
+  assert.ok(bar.every((b) => (b.cur ? !b.color.includes('0, 0, 0, 0') && b.w === '2px' : b.color.includes('0, 0, 0, 0'))), `[${w}] פס התחלה: ${JSON.stringify(bar)}`);
+  await clean('עשרה כלים');
+  await shot('01-picker-ten');
   await closePop();
-  // ניסיון להוסיף כלי 11 מבחוץ (כתובת): הבורר נפתח עם ההסבר, בלי toast
-  const extra = adds[0].name;
-  await page.evaluate(() => { window.history.pushState({}, '', '/?v=v11'); window.dispatchEvent(new PopStateEvent('popstate')); });
-  await sleep(500);
-  if (!rows.some((r) => r.name === 'DESERT WIND')) {
-    assert.ok(await isOpen(), `[${w}] הבורר לא נפתח בניסיון כלי 11`);
-    assert.equal(await page.$('.toast'), null, `[${w}] toast בניסיון כלי 11`);
-  }
+  // קבלה 2: כותרת הבורר: ריבוע צבע, שם וחץ בלבד
+  let b = await btn();
+  assert.deepEqual([b.icons, b.swatch, b.truncated], [1, true, false], `[${w}] כותרת הבורר: ${JSON.stringify(b)}`);
+  assert.doesNotMatch(b.text, /\d|✓/, `[${w}] מונה או ✓ בכותרת: ${b.text}`);
+  // קבלה 5: ניסיון להוסיף כלי 11: הודעה מוכרזת באזור הכלים, הסט לא משתנה, בלי toast, והבורר לא נפתח
+  await add('v11');
+  assert.deepEqual(await limit(), { text: 'אפשר לבחור עד 10 כלים. הסירי כלי כדי להוסיף', live: 'polite', inside: true });
+  assert.equal(await page.$('.toast'), null);
+  assert.equal(await isOpen(), false, `[${w}] הבורר נפתח לבד`);
+  const bars = await page.evaluate(() => { const v = document.querySelector('.mt-vbar').getBoundingClientRect(); const m = document.querySelector('.mt-vlimit').getBoundingClientRect(); const s = document.querySelector('.mt-stack').getBoundingClientRect(); return { inside: m.top >= v.top && m.bottom <= v.bottom + 1, stackAbove: s.bottom <= v.top + 1 }; });
+  assert.deepEqual(bars, { inside: true, stackAbove: true }, `[${w}] ההודעה חורגת מאזור הכלים`);
+  await shot('02-limit-message');
   await open();
-
-  // קבלה 2: הסרת כלי 3 ובחירת כלי חדש נותנת לו צבע 3; השאר לא משתנים
-  rows = await setRows();
-  const before = Object.fromEntries(rows.map((r) => [r.name, r.n]));
-  const removed = rows.find((r) => r.n === 3).name;
+  assert.deepEqual((await setRows()).map((r) => r.name), rows.map((r) => r.name), `[${w}] הסט השתנה`);
+  // קבלה 3: הסרה ב-× משחררת את הצבע, וההודעה נעלמת
+  const removed = rows[2].name;
   await page.click(`button[aria-label="הסר ${removed} מהסט"]`); await sleep(250);
-  await open();
-  assert.equal((await limit()).text, '', `[${w}] ההסבר לא נעלם אחרי הסרה`);
-  adds = await addRows();
-  assert.ok(adds.every((a) => !a.disabled), `[${w}] שורות נשארו מושבתות`);
-  await page.evaluate((n) => [...document.querySelectorAll('.mt-setrow')].find((r) => r.querySelector('.mt-swatch.empty') && r.querySelector('.mt-setrow-name').textContent === n).click(), extra);
-  await sleep(300); await open();
-  rows = await setRows();
-  assert.equal(rows.find((r) => r.name === extra).n, 3, `[${w}] הכלי החדש לא קיבל את מספר 3`);
-  assert.equal(rows.find((r) => r.name === extra).bg, rgb(HEX[2]));
-  for (const r of rows) if (r.name !== extra) assert.equal(r.n, before[r.name], `[${w}] צבע של ${r.name} השתנה`);
-  assert.deepEqual(rows.map((r) => r.n), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], `[${w}] סדר לפי מספר`);
-  assert.deepEqual(rows.filter((r) => r.selected).map((r) => r.name), [extra], `[${w}] הכלי שנוסף לא נבחר`);
-
-  // קבלה 3: "כל הכלים" מנקה את הבחירה, ובחירה בכלי מסירה אותה
+  assert.equal((await limit()).text, '', `[${w}] ההודעה נשארה אחרי הסרה`);
+  await add('v11'); await open();
+  const after = await setRows();
+  assert.equal(after.length, 10);
+  assert.equal(after[2].bg, rgb(HEX[2]), `[${w}] הצבע המשוחרר לא הוקצה`);
+  assert.ok(!after.some((r) => r.name === removed));
+  // "כל הכלים": נבחר בלי ✓, אין כלי מסומן, הכלים חלים על כל הסט
   await page.click('.mt-setrow.all'); await sleep(300);
   assert.match((await btn()).text, /כל הכלים/);
   await open();
-  assert.equal(await page.$eval('.mt-setrow.all', (e) => e.getAttribute('aria-selected')), 'true');
+  await clean('כל הכלים');
+  assert.equal(await page.$eval('.mt-setrow.all', (e) => e.getAttribute('aria-current')), 'true');
   assert.match(await page.$eval('.mt-setrow.all', (e) => e.textContent), /נבחר/);
-  assert.ok(await page.$('.mt-setrow.all svg.lucide-check'), `[${w}] אין סימון ✓`);
-  assert.equal((await setRows()).filter((r) => r.selected).length, 0, `[${w}] נשארה בחירה בודדת`);
-  assert.equal((await setRows()).length, 10, `[${w}] הסט התרוקן`);
-  await shot('03-picker-all-selected');
+  assert.equal((await setRows()).filter((r) => r.current || r.selected).length, 0);
+  await shot('03-picker-all');
   await closePop();
-  const drawer = await page.$$eval('.set-row .mt-swatch', (l) => l.map((e) => Number(e.textContent)));
-  assert.deepEqual(drawer, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], `[${w}] סדר במגירת הסט`);
-  assert.equal(await page.$('.set-row.on'), null, `[${w}] במגירת הסט נשארה בחירה בודדת אחרי "כל הכלים"`);
-  // קבלה 6: מסלול חל על כל הסט במצב "כל הכלים"
-  const tool = (label) => page.evaluate((l) => [...document.querySelectorAll('.mt-vtool')].find((b) => b.textContent.includes(l)).click(), label);
+  assert.equal(await page.$('.set-row.on'), null);
+  assert.equal(await page.$('.set-list svg.lucide-check'), null, `[${w}] ✓ במגירת הסט`);
+  await page.click('.set-row'); await sleep(300);
+  assert.equal(await page.$eval('.set-row.on', (e) => e.getAttribute('aria-current')), 'true');
+  assert.equal(await page.$('.set-list svg.lucide-check'), null);
+  const tool = (label) => page.evaluate((l) => [...document.querySelectorAll('.mt-vtool')].find((x) => x.textContent.includes(l)).click(), label);
   const routeChips = () => page.$$eval('.map-chip.vessel.strong', (l) => l.map((e) => e.textContent));
   await tool('מסלול'); await sleep(900);
   let chips = await routeChips();
   assert.equal(chips.length, 10, `[${w}] מסלול לכל הסט: ${chips.length}`);
-  assert.ok(chips.every((c) => /^\d+ · /.test(c)), `[${w}] מספר בתוויות המפה: ${chips[0]}`);
-  assert.match(await page.$eval('.mt-panel .panel-meta', (e) => e.textContent), /כל הכלים/);
+  assert.ok(chips.every((c) => !/^\d+ · /.test(c)), `[${w}] מספר בתוויות המפה`);
+  assert.equal(await page.$$eval('.mt-panel .mt-swatch', (l) => l.map((e) => e.textContent).join('')), '', `[${w}] מספרים במקרא`);
   await shot('04-all-route');
-  await tool('מסלול'); await sleep(400); // כיבוי לכל הסט
-  assert.equal((await routeChips()).length, 0);
-  // בחירת כלי בודד: מסלול חל עליו בלבד
+  await tool('מסלול'); await sleep(400);
   await open();
-  await page.evaluate(() => [...document.querySelectorAll('.mt-setrow')].filter((r) => r.querySelector('.mt-swatch:not(.empty)'))[1].click()); await sleep(400);
-  const b = await btn();
-  assert.doesNotMatch(b.text, /כל הכלים/);
-  assert.equal(b.truncated, false, `[${w}] שם הכלי חתוך: ${b.text}`);
+  await page.evaluate(() => document.querySelectorAll('.mt-setrow:not(.all)')[1].click()); await sleep(400);
   await tool('מסלול'); await sleep(900);
-  chips = await routeChips();
-  assert.equal(chips.length, 1, `[${w}] מסלול לכלי בודד: ${chips.length}`);
-  assert.match(chips[0], /^2 · /);
+  assert.equal((await routeChips()).length, 1, `[${w}] מסלול לכלי בודד`);
+  // "הסר הכול"
   await open();
-  assert.equal(await page.$eval('.mt-setrow.all', (e) => e.getAttribute('aria-selected')), 'false');
-  await shot('05-picker-single-selected');
+  await page.evaluate(() => document.querySelector('.mt-setfoot button').click()); await sleep(300);
+  assert.equal(await page.$('.mt-vbar'), null);
   await page.close();
 }
-
 await browser.close();
 if (problems.length) { console.error('שגיאות קונסולה:\n' + [...new Set(problems)].join('\n')); process.exit(1); }
 console.log('vessels e2e OK', widths.join(','));

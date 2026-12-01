@@ -17,8 +17,8 @@ const initial = {
   activeId: null,
   mode: 'single',
   colors: {},
-  /** עולה בכל ניסיון להוסיף כלי לסט מלא: הבורר נפתח ומציג את ההסבר (בלי toast) */
-  fullHits: 0,
+  /** ניסיון להוסיף כלי לסט מלא: אזור הכלים מציג הודעת טקסט (בלי toast), עד הסרה או ניקוי */
+  limitHit: false,
   layers: {},
   radii: DEFAULT_RADII,
   range: DEFAULT_RANGE,
@@ -44,11 +44,11 @@ export function VesselSetProvider({ children }) {
   const dismissToast = useCallback(() => { clearTimeout(timer.current); setToast(null); }, []);
 
   const api = useMemo(() => ({
-    /** מוסיף לסט ומפעיל. { ok, reason? }. סט מלא: הכלי לא נוסף, והבורר נפתח עם ההסבר. כלי שכבר בסט הופך לפעיל. */
+    /** מוסיף לסט ומפעיל. { ok, reason? }. סט מלא: הכלי לא נוסף, ומוצגת הודעה באזור הכלים. כלי שכבר בסט הופך לפעיל. */
     add(id) {
       const s = ref.current;
       if (s.ids.includes(id)) { commit((x) => ({ ...x, activeId: id })); return { ok: true, already: true }; }
-      if (s.ids.length >= MAX_SET) { commit((x) => ({ ...x, fullHits: x.fullHits + 1 })); return { ok: false, reason: 'full' }; }
+      if (s.ids.length >= MAX_SET) { commit((x) => ({ ...x, limitHit: true })); return { ok: false, reason: 'full' }; }
       commit((x) => ({ ...addVessel(x, id), activeId: id }));
       return { ok: true };
     },
@@ -56,14 +56,14 @@ export function VesselSetProvider({ children }) {
     remove(id) {
       commit((x) => {
         const next = removeVessel(x, id);
-        return { ...next, activeId: x.activeId === id ? (next.ids[next.ids.length - 1] ?? null) : x.activeId };
+        return { ...next, limitHit: false, activeId: x.activeId === id ? (next.ids[next.ids.length - 1] ?? null) : x.activeId };
       });
     },
     /** מנקה את הסט; עם 2+ כלים מוצג toast עם "בטל" ל-5 שניות */
     clear() {
       const s = ref.current;
       const snap = { ids: s.ids, activeId: s.activeId, colors: s.colors };
-      commit((x) => ({ ...x, ids: [], activeId: null, colors: {} }));
+      commit((x) => ({ ...x, ids: [], activeId: null, colors: {}, limitHit: false }));
       if (snap.ids.length >= 2) {
         showToast(`הסט נוקה (${snap.ids.length} כלים)`, { ms: 5000, action: { label: 'בטל', onClick: () => { commit((x) => ({ ...x, ids: snap.ids, activeId: snap.activeId, colors: snap.colors })); dismissToast(); } } });
       }

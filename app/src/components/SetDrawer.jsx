@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check } from 'lucide-react';
+
 import Drawer from '../ui/Drawer';
 import { Shape } from '../ui/Badges';
 import { Ltr } from '../ui/Ltr';
@@ -7,7 +7,7 @@ import VesselTag from '../ui/VesselTag';
 import { SEVERITY_LABEL } from '../ui/severity';
 
 /**
- * מגירת המידע כשנבחר "כל הכלים": רשימת הסט לפי מספר הכלי (תג צבע ממוספר, שם, סוג, צורת חומרה). לחיצה על שורה ממקדת את המפה על הכלי
+ * מגירת המידע כשנבחר "כל הכלים": רשימת הסט (ריבוע צבע, שם, סוג, צורת חומרה). השורה הממוקדת מסומנת ברקע, בפס וב-aria-current (בלי ✓). לחיצה על שורה ממקדת את המפה על הכלי
  * ומגדירה אותו פעיל, בלי לצאת מהמצב. עם הבחירה ב"כל הכלים" אין כלי מסומן (הבחירה הבודדת נוקתה); שורה מסומנת רק אחרי לחיצה עליה כאן.
  */
 export default function SetDrawer({ vessels, colors, onActivate, onClose }) {
@@ -24,7 +24,7 @@ export default function SetDrawer({ vessels, colors, onActivate, onClose }) {
                 <Ltr className="cell-name">{v.name}</Ltr>
                 <span className="set-row-sub">{v.type} · {SEVERITY_LABEL[v.risk] ?? ''}</span>
               </span>
-              {v.id === focus && <Check size={16} aria-label="ממוקד במפה" />}
+
             </button>
           </li>
         ))}

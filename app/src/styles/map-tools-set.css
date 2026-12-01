@@ -4,16 +4,15 @@
 .mt-stack.with-vbar { inset-block-end: calc(var(--vbar-bottom) + var(--vbar-h) + var(--space-2)); }
 .mt-bar { max-height: 100%; overflow-y: auto; scrollbar-width: thin; }
 
-.mt-vbar { align-items: stretch; position: absolute; z-index: 6; inset-block-end: var(--vbar-bottom); inset-inline-end: calc(var(--space-4) + 56px + var(--space-2)); width: 520px; max-width: calc(100cqw - 80px - 302px); height: var(--vbar-h); box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2); background: var(--surface); border: 1px solid var(--border-strong); border-top: 2px solid var(--map-vessel-1); border-radius: var(--radius-md); box-shadow: var(--shadow-raised); }
+.mt-vbar { align-items: stretch; position: absolute; z-index: 6; inset-block-end: var(--vbar-bottom); inset-inline-end: calc(var(--space-4) + 56px + var(--space-2)); width: 520px; max-width: calc(100cqw - 80px - 302px); height: auto; min-height: var(--vbar-h); box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2); background: var(--surface); border: 1px solid var(--border-strong); border-top: 2px solid var(--map-vessel-1); border-radius: var(--radius-md); box-shadow: var(--shadow-raised); }
 .mt-vrow { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .mt-vrow .mt-vtools { flex: 1; min-width: 0; }
 
 /* צבע כלי בסט: --vi לפי אינדקס */
 .vi-0 { --vi: var(--map-vessel-1); } .vi-1 { --vi: var(--map-vessel-2); } .vi-2 { --vi: var(--map-vessel-3); } .vi-3 { --vi: var(--map-vessel-4); }
-.vi-4 { --vi: var(--map-vessel-5); } .vi-5 { --vi: var(--map-vessel-6); } .vi-6 { --vi: var(--map-vessel-7); --vi-on: var(--map-vessel-on-7); } .vi-7 { --vi: var(--map-vessel-8); }
+.vi-4 { --vi: var(--map-vessel-5); } .vi-5 { --vi: var(--map-vessel-6); } .vi-6 { --vi: var(--map-vessel-7); } .vi-7 { --vi: var(--map-vessel-8); }
 .vi-8 { --vi: var(--map-vessel-9); } .vi-9 { --vi: var(--map-vessel-10); }
-.mt-swatch { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: var(--radius-sm); background: var(--vi, var(--map-vessel-1)); color: var(--vi-on, var(--map-vessel-on)); font-size: var(--fs-xs); line-height: var(--lh-xs); font-weight: 700; font-variant-numeric: tabular-nums; }
-.mt-swatch.empty { background: none; border: 1px dashed var(--border-strong); }
+.mt-swatch { flex: none; width: var(--space-4); height: var(--space-4); border-radius: var(--radius-sm); background: var(--vi, var(--map-vessel-1)); }
 .map-chip[class*=' vi-'] { border-color: var(--vi); }
 .map-chip.dim, .map-arrow.dim, .map-ring.dim { opacity: 0.7; }
 .map-arrow[class*=' vi-'] { border-bottom-color: var(--vi); }
@@ -24,7 +23,6 @@
 .mt-setbtn { width: 100%; height: var(--control-h-sm); display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-2); background: var(--surface-raised); border: 1px solid var(--border-strong); border-radius: var(--radius-md); color: var(--text-primary); text-align: start; }
 .mt-setbtn:hover { border-color: var(--text-secondary); }
 .mt-setname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-md); font-weight: 600; text-align: start; }
-.mt-setcount { flex: none; min-width: 20px; padding: 0 var(--space-1); border-radius: var(--radius-sm); background: var(--border); text-align: center; font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-primary); }
 .mt-setbtn svg:last-child { flex: none; color: var(--text-secondary); }
 .mt-vpop { position: absolute; z-index: var(--z-popover); inset-block-end: calc(100% + var(--space-2)); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-pop); }
 .mt-setpop { inset-inline-start: 0; width: 360px; max-width: calc(100cqw - 96px); }
@@ -32,10 +30,9 @@
 .mt-setrow { display: flex; align-items: center; gap: var(--space-2); height: var(--row-h); padding: 0 var(--space-2); border-radius: var(--radius-sm); cursor: pointer; border-inline-start: 2px solid transparent; }
 .mt-setrow.hi { background: var(--surface-raised); outline: 2px solid var(--focus); outline-offset: -2px; }
 .mt-setlist:not(:focus) .mt-setrow.hi { outline: none; }
-.mt-setrow.on { border-inline-start-color: var(--accent); }
+.mt-setrow.on { background: var(--accent-bg); border-inline-start-color: var(--accent); } /* הכלי הפעיל: רקע ופס בקצה ההתחלה (ולא צבע בלבד: גם aria-current) */
 .mt-setrow-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-md); font-weight: 600; text-align: start; }
 .mt-setrow-imo { font-size: var(--fs-sm); color: var(--text-secondary); white-space: nowrap; }
-.mt-setrow-check { width: var(--space-4); flex: none; color: var(--accent-text); }
 .mt-setrow-x { flex: none; width: var(--control-h-sm); height: var(--control-h-sm); display: grid; place-items: center; background: none; border: 0; border-radius: var(--radius-md); color: var(--text-secondary); }
 .mt-setrow-x:hover { background: var(--border); color: var(--text-primary); }
 .mt-setfoot { display: flex; padding: var(--space-1) var(--space-2); border-top: 1px solid var(--border); }
@@ -95,7 +92,6 @@
 .set-row.on { background: var(--surface-raised); border-inline-start-color: var(--accent); }
 .set-row-text { flex: 1; min-width: 0; display: grid; justify-items: start; }
 .set-row-sub { font-size: var(--fs-sm); color: var(--text-secondary); }
-.set-row svg:last-child { color: var(--accent-text); }
 
 /* toast */
 .toast { position: fixed; z-index: var(--z-tooltip); inset-block-end: var(--space-5); inset-inline-start: 50%; transform: translateX(50%); display: flex; align-items: center; gap: var(--space-4); max-width: calc(100vw - 32px); padding: var(--space-3) var(--space-4); background: var(--surface-raised); border: 1px solid var(--border-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-pop); color: var(--text-primary); font-size: var(--fs-md); }
@@ -107,11 +103,10 @@
 .mt-rowname { white-space: nowrap; }
 .mt-compare td { line-height: var(--lh-xs); padding-block: var(--space-1); }
 
-/* בורר הכלים (שלב 6א): שורת "כל הכלים" עם מפריד, קבוצת "הוספה לסט", שורות מושבתות והסבר המגבלה */
+/* בורר הכלים: שורת "כל הכלים" עם מפריד, והודעת המגבלה באזור הכלים (שלב 6ב) */
 .mt-setrow.all { border-bottom: 1px solid var(--border-strong); border-radius: 0; margin-bottom: var(--space-1); color: var(--text-primary); }
 .mt-setrow-picked { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--fs-sm); color: var(--accent-text); }
-.mt-setgroup { padding: var(--space-2) var(--space-2) var(--space-1); border-top: 1px solid var(--border); margin-top: var(--space-1); font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-secondary); }
-.mt-setrow.disabled { cursor: not-allowed; }
-.mt-setrow.disabled > * { opacity: 0.5; }
-.mt-setlimit { margin: 0; padding: 0 var(--space-3); font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text-primary); }
-.mt-setlimit:not(:empty) { padding-block: var(--space-2); border-top: 1px solid var(--border); }
+.mt-vlimit { margin: 0; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text-primary); }
+.mt-vlimit:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; } /* אזור ה-aria-live קיים תמיד, ולא תופס מקום כשהוא ריק */
+/* כשההודעה מוצגת הסרגל גבוה יותר: הפאנלים נעצרים מעליו */
+.map-col:has(.mt-vlimit:not(:empty)) .mt-stack.with-vbar { inset-block-end: calc(var(--vbar-bottom) + var(--vbar-h) + var(--lh-sm) + var(--space-4)); }

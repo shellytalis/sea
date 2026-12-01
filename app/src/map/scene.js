@@ -129,7 +129,7 @@ export function buildScene({ items, draft, cursor, edit, vessels, unit, mask = n
   // כלי שיט בסט: לכל כלי צבע (vi), דפוס קו (pat) ואטימות (הפעיל 1, האחרים 0.7)
   for (const e of vessels ?? []) {
     const c = [e.vessel.lon, e.vessel.lat];
-    const name = `${e.vi + 1} · ${e.vessel.name}`; // מספר הכלי בתוויות שעל המפה: הצבע לא לבדו
+    const name = e.vessel.name;
     const base = { t: 'vessel', vi: e.vi, active: e.active };
     const chip = (key, lngLat, text, extra = {}) => chips.push({ key: `${e.vessel.id}-${key}`, lngLat, text, color: 'vessel', vi: e.vi, dim: !e.active, ...extra });
     if (e.radii) {

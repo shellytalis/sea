@@ -483,10 +483,10 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
       </div>
       {selEvent && <AreaEventCard map={map} event={selEvent} unit={unit} now={Date.now()} onClose={() => analysis.setSelId(null)} />}
       {hasSet && (
-        <VesselBar vessels={setVessels} allVessels={vessels} activeId={activeId} colors={colors} mode={mode} fullHits={vs.state.fullHits}
+        <VesselBar vessels={setVessels} activeId={activeId} colors={colors} mode={mode} limitHit={vs.state.limitHit}
           onSelectAll={() => vs.setMode('all')}
           onFocus={(id) => { vs.setMode('single'); onActivate(id); }}
-          onAdd={(id) => { vs.setMode('single'); onSelectVessel(id); }}
+
           onRemove={vs.remove} onClear={vs.clear}
           range={{ from: rr.from, to: rr.to, preset: range.preset }} onRange={vs.setRange}
           toolStates={toolStates} openTool={tool?.family === 'vessel' ? tool.id : null} onTool={toggleLayer} />

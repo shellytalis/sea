@@ -85,7 +85,7 @@ function VesselPicker({ vessels, activeId, colors, mode, onSelectAll, onFocus, o
         {all ? (
           <><Layers size={16} aria-hidden="true" /><span className="mt-setname">כל הכלים</span></>
         ) : (
-          <><VesselTag index={colors[active.id] ?? 0} /><Ltr className="mt-setname">{active.name}</Ltr></>
+          <><Ltr className="mt-setname">{active.name}</Ltr><VesselTag index={colors[active.id] ?? 0} /></>
         )}
         <ChevronDown size={16} aria-hidden="true" />
       </button>
@@ -100,8 +100,8 @@ function VesselPicker({ vessels, activeId, colors, mode, onSelectAll, onFocus, o
                   className={`mt-setrow${i === hi ? ' hi' : ''}${selected ? ' on' : ''}${o.v ? '' : ' all'}`} onMouseEnter={() => setHi(i)} onClick={() => choose(o)}>
                   {o.v ? (
                     <>
-                      <VesselTag index={colors[o.v.id] ?? 0} />
                       <Ltr className="mt-setrow-name">{o.v.name}</Ltr>
+                      <VesselTag index={colors[o.v.id] ?? 0} />
                       <span className="mt-setrow-imo"><Mono>IMO {o.v.imo}</Mono></span>
                       <button type="button" tabIndex={-1} className="mt-setrow-x" aria-label={`הסר ${o.v.name} מהסט`} onClick={(e) => { e.stopPropagation(); onRemove(o.v.id); }}>
                         <X size={16} aria-hidden="true" />

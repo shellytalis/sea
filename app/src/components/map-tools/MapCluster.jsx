@@ -33,13 +33,13 @@ function ModeButton() {
   };
   return (
     <div className="mt-mode" ref={box}>
-      <IconButton buttonRef={btn} icon={cur.icon} label={`מצב: ${cur.label}`} data-cluster="mode" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen((v) => !v)} />
+      <IconButton buttonRef={btn} icon={cur.icon} label={`מצב: ${cur.label}`} data-cluster="mode" aria-haspopup="true" aria-expanded={open} pressed={open} onClick={() => setOpen((v) => !v)} />
       {open && (
         <div className="mt-popmenu mt-seg mt-modepop" role="radiogroup" aria-label="מצב המפה" onKeyDown={key}>
           {MAP_MODES.map((m) => {
             const Icon = m.icon;
             return (
-              <button key={m.id} type="button" role="radio" aria-checked={mode === m.id} tabIndex={mode === m.id ? 0 : -1} className={mode === m.id ? 'active' : ''} onClick={() => choose(m.id)}>
+              <button key={m.id} type="button" role="radio" aria-checked={mode === m.id} aria-current={mode === m.id || undefined} tabIndex={mode === m.id ? 0 : -1} className={mode === m.id ? 'active' : ''} onClick={() => choose(m.id)}>
                 <Icon size={16} aria-hidden="true" />{m.label}
               </button>
             );

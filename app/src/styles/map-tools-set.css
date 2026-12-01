@@ -21,7 +21,7 @@
 /* dropdown הסט */
 .mt-setdd { position: relative; flex: 1; min-width: 0; }
 .mt-setbtn { width: 100%; height: var(--control-h-sm); display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-2); background: var(--surface-raised); border: 0; border-radius: var(--radius-md); color: var(--text-primary); text-align: start; }
-.mt-setname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-md); font-weight: 600; text-align: start; }
+.mt-setname { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-md); font-weight: 600; text-align: start; }
 .mt-setbtn svg:last-child { flex: none; color: var(--text-secondary); }
 .mt-vpop { position: absolute; z-index: var(--z-popover); inset-block-end: calc(100% + var(--space-2)); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-pop); }
 .mt-setpop { inset-inline-start: 0; width: 360px; max-width: calc(100cqw - 96px); }
@@ -29,8 +29,8 @@
 .mt-setrow { display: flex; align-items: center; gap: var(--space-2); height: var(--row-h); padding: 0 var(--space-2); border-radius: var(--radius-sm); cursor: pointer; border-inline-start: 2px solid transparent; }
 .mt-setrow.hi { background: var(--surface-raised); outline: 2px solid var(--focus); outline-offset: -2px; }
 .mt-setlist:not(:focus) .mt-setrow.hi { outline: none; }
-.mt-setrow.on { background: var(--accent-bg); border-inline-start-color: var(--accent); } /* הכלי הפעיל: רקע ופס בקצה ההתחלה (ולא צבע בלבד: גם aria-current) */
-.mt-setrow-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-md); font-weight: 600; text-align: start; }
+.mt-setrow.on { background: var(--accent-bg); border-inline-start-color: var(--ui-active-line); } /* הכלי הפעיל: רקע ופס בקצה ההתחלה (ולא צבע בלבד: גם aria-current) */
+.mt-setrow-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-md); font-weight: 600; text-align: start; }
 .mt-setrow-imo { font-size: var(--fs-sm); color: var(--text-secondary); white-space: nowrap; }
 .mt-setrow-x { flex: none; width: var(--control-h-sm); height: var(--control-h-sm); display: grid; place-items: center; background: none; border: 0; border-radius: var(--radius-md); color: var(--text-secondary); }
 .mt-setrow-x:hover { background: var(--border); color: var(--text-primary); }
@@ -71,7 +71,7 @@
 .mt-acc h3 { margin: 0 0 var(--space-1); font-size: var(--fs-xs); line-height: var(--lh-xs); font-weight: 600; color: var(--text-secondary); }
 .mt-acc-item { border-top: 1px solid var(--border-subtle); }
 .mt-acc-head { width: 100%; height: var(--row-h); display: flex; align-items: center; gap: var(--space-2); padding: 0; background: none; border: 0; text-align: start; color: var(--text-primary); }
-.mt-acc-head .cell-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: start; font-weight: 600; }
+.mt-acc-head .cell-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: start; font-weight: 600; }
 .mt-acc-head svg { color: var(--text-secondary); transition: transform 120ms; }
 .mt-acc-head svg.flip { transform: rotate(180deg); }
 .mt-acc-count { font-weight: 600; }
@@ -83,7 +83,7 @@
 .set-list { list-style: none; margin: 0; padding: 0; }
 .set-row { width: 100%; min-height: var(--row-h); display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-2); background: none; border: 0; border-bottom: 1px solid var(--border-subtle); border-inline-start: 2px solid transparent; text-align: start; color: var(--text-primary); }
 .set-row:hover { background: var(--surface-raised); }
-.set-row.on { background: var(--surface-raised); border-inline-start-color: var(--accent); }
+.set-row.on { background: var(--accent-bg); border-inline-start-color: var(--ui-active-line); }
 .set-row-text { flex: 1; min-width: 0; display: grid; justify-items: start; }
 .set-row-sub { font-size: var(--fs-sm); color: var(--text-secondary); }
 
@@ -126,3 +126,9 @@
 .mt-menuitem { display: flex; align-items: center; gap: var(--space-2); height: var(--control-h-sm); padding: 0 var(--space-2); background: none; border: 0; border-radius: var(--radius-sm); color: var(--text-primary); font-size: var(--fs-sm); text-align: start; white-space: nowrap; }
 .mt-menuitem:hover, .mt-menuitem:focus-visible { background: var(--surface-raised); }
 .mt-menuitem[aria-checked='true'] { background: var(--accent-bg); }
+
+/* שלב 6ד: ריבוע הצבע צמוד לשם (משמאלו); שאר פרטי השורה נדחקים לקצה */
+.mt-setbtn > svg:last-child { margin-inline-start: auto; }
+.mt-setrow-imo { margin-inline-start: auto; }
+.mt-setrow.all .mt-setrow-name { flex: 1; }
+.mt-acc-head .mt-acc-count { margin-inline-start: auto; }

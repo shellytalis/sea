@@ -54,6 +54,26 @@ for (const w of widths) {
   assert.equal(await page.evaluate(() => document.activeElement.dataset.cluster), 'tools', `[${w}] סדר טאבים`);
   assert.equal(await tipShown('[data-cluster=tools]'), true, `[${w}] אין טולטיפ בפוקוס`);
   assert.notEqual(await css('[data-cluster=tools]', 'outlineStyle'), 'none', `[${w}] אין טבעת פוקוס`);
+  // ===== 6ד: סימון פעיל אחיד (מילוי --accent-bg וקו תחתון בטוקן --ui-active-line) =====
+  const mark = (sel) => page.evaluate((s) => { const e = document.querySelector(s); const a = getComputedStyle(e, '::after'); return { bg: getComputedStyle(e).backgroundColor, line: a.borderBottomColor, style: a.borderBottomStyle, w: a.width, h: a.borderBottomWidth }; }, sel);
+  const tokenColor = (name) => page.evaluate((n) => { const d = document.createElement('div'); d.style.color = `var(${n})`; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; }, name);
+  const iconOf = () => page.$eval('[data-cluster=mode] svg', (e) => e.getAttribute('class'));
+  await page.mouse.move(5, 500);
+  const toolsMark = await mark('[data-cluster=tools]');
+  assert.equal(toolsMark.line, await tokenColor('--ui-active-line'), `[${w}] קו לא בטוקן`);
+  assert.deepEqual([toolsMark.style, toolsMark.h], ['solid', '2px']);
+  assert.match(await iconOf(), /lucide-clock/, `[${w}] אייקון "עכשיו"`);
+  await page.click('[data-cluster=mode]'); await page.waitForSelector('.mt-modepop'); await page.mouse.move(5, 500); await sleep(200);
+  assert.equal(await page.$eval('[data-cluster=mode]', (e) => e.getAttribute('aria-pressed')), 'true');
+  assert.equal(await page.$eval('.mt-modepop [aria-checked=true]', (e) => e.getAttribute('aria-current')), 'true');
+  assert.deepEqual(await mark('[data-cluster=mode]'), toolsMark, `[${w}] סימון שונה בכפתור המצב`);
+  assert.deepEqual(await mark('.mt-modepop button.active'), toolsMark, `[${w}] סימון שונה בבורר עכשיו/סליידר`);
+  await shot('00-active-indicator');
+  await page.evaluate(() => [...document.querySelectorAll('.mt-modepop [role=radio]')][1].click()); await sleep(200);
+  assert.match(await iconOf(), /lucide-sliders-horizontal/, `[${w}] אייקון "סליידר"`);
+  assert.equal(await page.$eval('[data-cluster=mode]', (e) => e.getAttribute('aria-pressed')), 'false');
+  await page.click('[data-cluster=mode]'); await page.evaluate(() => [...document.querySelectorAll('.mt-modepop [role=radio]')][0].click()); await sleep(200);
+  assert.match(await iconOf(), /lucide-clock/);
   // "מצב": פקד צמוד עם שתי אפשרויות; בחירה סוגרת ומחליפה אייקון; Esc סוגר ומחזיר פוקוס
   const icon0 = await page.$eval('[data-cluster=mode] svg', (e) => e.getAttribute('class'));
   await page.click('[data-cluster=mode]'); await page.waitForSelector('.mt-modepop');
@@ -111,6 +131,29 @@ for (const w of widths) {
   assert.doesNotMatch(await css('.mt-vtool', 'backgroundColor'), /rgba\(0, 0, 0, 0\)|transparent/, `[${w}] אין רקע לכלי פעיל`);
   await page.evaluate(() => document.activeElement.blur()); await page.mouse.move(5, 500); await sleep(300);
   await shot('04-tool-active');
+  // ===== 6ד: ריבוע הצבע צמוד לשם, משמאלו: כותרת הבורר, שורות הדרופדאון ובמקרא =====
+  const adjacency = (rowSel, nameSel) => page.$$eval(rowSel, (rows, n) => rows.map((r) => { const s = r.querySelector('.mt-swatch').getBoundingClientRect(); const m = r.querySelector(n).getBoundingClientRect(); return { gap: Math.round(m.left - s.right), mid: Math.abs((s.top + s.bottom) / 2 - (m.top + m.bottom) / 2) }; }), nameSel);
+  const near = (list, label) => assert.ok(list.length > 0 && list.every((a) => a.gap >= 4 && a.gap <= 12 && a.mid <= 4), `[${w}] ${label}: ${JSON.stringify(list)}`);
+  near(await adjacency('.mt-setbtn', '.mt-setname'), 'כותרת הבורר');
+  await page.click('.mt-setbtn'); await page.waitForSelector('.mt-setpop');
+  near(await adjacency('.mt-setrow:not(.all)', '.mt-setrow-name'), 'שורות הדרופדאון');
+  const order = await page.$eval('.mt-setrow:not(.all)', (r) => [...r.children].map((c) => ({ k: c.matches('.mt-setrow-x') ? 'x' : c.matches('.mt-setrow-imo') ? 'imo' : c.matches('.mt-swatch') ? 'chip' : 'name', l: c.getBoundingClientRect().left })).sort((a, b) => a.l - b.l).map((c) => c.k));
+  assert.deepEqual(order, ['x', 'imo', 'chip', 'name'], `[${w}] סדר השורה`);
+  await shot('00-dropdown-chip');
+  await page.keyboard.press('Escape'); await sleep(150);
+  await page.click('.mt-acc-head').catch(() => {});
+  near(await adjacency('.mt-acc-head', '.cell-name'), 'מקרא מעגלי קרבה');
+  await page.evaluate(() => [...document.querySelectorAll('.mt-vtool')].find((x) => x.getAttribute('aria-label') === 'מסלול').click()); await sleep(700);
+  await page.evaluate(() => { window.history.pushState({}, '', '/?v=v3'); window.dispatchEvent(new PopStateEvent('popstate')); }); await sleep(300);
+  await page.click('.mt-setbtn'); await page.click('.mt-setrow.all'); await sleep(300);
+  await page.evaluate(() => [...document.querySelectorAll('.mt-vtool')].find((x) => x.getAttribute('aria-label') === 'מסלול').click()); await sleep(700);
+  near(await adjacency('.mt-rowname', 'bdi'), 'מקרא המסלולים והמגירה');
+  near(await adjacency('.set-row .mt-rowname', '.cell-name'), 'מגירת הסט');
+  await shot('00-route-legend-chip');
+  await page.click('.set-row'); await sleep(200);
+  await page.evaluate(() => { window.history.pushState({}, '', '/?v=v2'); window.dispatchEvent(new PopStateEvent('popstate')); }); await sleep(200);
+  await page.click('.mt-setbtn'); await page.evaluate(() => document.querySelectorAll('.mt-setrow:not(.all)')[1].click()); await sleep(300);
+  await page.evaluate(() => [...document.querySelectorAll('.mt-vtool')].find((x) => x.getAttribute('aria-label') === 'מעגלי קרבה').click()); await sleep(300);
   // "כל הכלים": פס ניטרלי, ומצב חלקי = mixed
   await page.evaluate(() => { window.history.pushState({}, '', '/?v=v3'); window.dispatchEvent(new PopStateEvent('popstate')); }); await sleep(300);
   await page.click('.mt-setbtn'); await page.click('.mt-setrow.all'); await sleep(300);

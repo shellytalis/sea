@@ -319,9 +319,9 @@
 .ib { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--control-h); height: var(--control-h); padding: 0; background: transparent; border: 1px solid transparent; border-radius: var(--radius-md); color: var(--text-secondary); cursor: pointer; }
 .ib:hover:not([aria-disabled='true']) { border-color: var(--border-strong); color: var(--text-primary); }
 .ib:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.ib[aria-expanded='true'] { background: var(--surface-raised); color: var(--text-primary); }
-.ib[aria-pressed='true'], .ib[aria-pressed='mixed'] { background: var(--accent-bg); color: var(--text-primary); }
-.ib[aria-pressed='true']::after, .ib[aria-pressed='mixed']::after { content: ''; position: absolute; inset-block-end: 3px; inset-inline-start: calc(50% - var(--space-2)); width: var(--space-4); border-bottom: 2px solid currentColor; }
+.ib[aria-expanded='true'], .ib[aria-pressed='true'], .ib[aria-pressed='mixed'] { background: var(--accent-bg); color: var(--text-primary); }
+/* סימון פעיל אחיד (שלב 6ד): כפתורי אייקון, בוררי segmented: מילוי --accent-bg וקו תחתון קצר ב---ui-active-line */
+.ib[aria-expanded='true']::after, .ib[aria-pressed='true']::after, .ib[aria-pressed='mixed']::after, .mt-seg button.active::after { content: ''; position: absolute; inset-block-end: 2px; inset-inline-start: calc(50% - var(--space-2)); width: var(--space-4); border-bottom: 2px solid var(--ui-active-line); }
 .ib[aria-pressed='mixed']::after { border-bottom-style: dashed; }
 .ib[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
 .ib.captioned { width: 100%; height: 64px; min-height: 64px; flex-direction: column; gap: var(--space-1); padding: var(--space-1) 0; border-radius: 0; font-size: var(--fs-xs); line-height: var(--lh-xs); text-align: center; }

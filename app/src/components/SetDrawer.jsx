@@ -18,10 +18,9 @@ export default function SetDrawer({ vessels, colors, onActivate, onClose }) {
         {vessels.map((v) => (
           <li key={v.id}>
             <button type="button" className={`set-row${v.id === focus ? ' on' : ''}`} aria-current={v.id === focus || undefined} onClick={() => { setFocus(v.id); onActivate(v.id); }}>
-              <VesselTag index={colors[v.id] ?? 0} />
               <Shape risk={v.risk} />
               <span className="set-row-text">
-                <Ltr className="cell-name">{v.name}</Ltr>
+                <span className="mt-rowname"><Ltr className="cell-name">{v.name}</Ltr><VesselTag index={colors[v.id] ?? 0} /></span>
                 <span className="set-row-sub">{v.type} · {SEVERITY_LABEL[v.risk] ?? ''}</span>
               </span>
 

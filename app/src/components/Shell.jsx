@@ -1,29 +1,20 @@
 import { useState } from 'react';
 import { Link, Outlet, useLocation, useMatch } from 'react-router-dom';
-import { Map, Building2, ListChecks, Route, Bell, Sun, Moon, Anchor, FlaskConical, BrainCircuit, BookUser, MessageSquare, ChevronLeft } from 'lucide-react';
+import { Bell, Sun, Moon, BookUser, MessageSquare, ChevronLeft, SlidersHorizontal } from 'lucide-react';
 import { getCompany } from '../data/companies';
 import { getVessel } from '../data/vessels';
+import { NAV } from '../nav/navItems';
 import { useTheme } from '../ui/prefs';
 import { Tooltip } from '../ui/Badges';
 import Brand from '../ui/Brand';
 import Button from '../ui/Button';
 import Clock from '../ui/Clock';
 import CompanyLogo from '../ui/CompanyLogo';
+import NavRail from './NavRail';
 import Drawer from '../ui/Drawer';
 import { Ltr } from '../ui/Ltr';
 import SpecNote from '../ui/SpecNote';
 import { EmptyState } from '../ui/States';
-
-/** match: מתי הפריט פעיל; דפי כלי שייכים ל"מפה", דפי חברה ל"חברות" */
-const NAV = [
-  { to: '/', icon: Map, label: 'מפה', match: (p) => p === '/' || p.startsWith('/vessels') },
-  { to: '/companies', icon: Building2, label: 'חברות', match: (p) => p.startsWith('/companies') },
-  { to: '/tracking', icon: ListChecks, label: 'מעקב', match: (p) => p.startsWith('/tracking') },
-  { to: '/od', icon: Route, label: 'ניתוח', match: (p) => p.startsWith('/od') },
-  { to: '/models', icon: FlaskConical, label: 'מודלים', match: (p) => p.startsWith('/models') },
-  { to: '/ai-models', icon: BrainCircuit, label: 'מודלי בינה מלאכותית', match: (p) => p.startsWith('/ai-models') },
-  { to: '/ports', icon: Anchor, label: 'נמלים', match: (p) => p.startsWith('/ports') },
-];
 
 /** שמות דפים בסרגל העליון (לדפים ללא ישות) */
 const TITLES = { '/': 'מפה', '/companies': 'חברות', '/tracking': 'אוניות למעקב', '/od': 'ניתוח מקור–יעד', '/models': 'מודלים', '/ai-models': 'מודלי בינה מלאכותית', '/ports': 'נמלים', '/design': 'מערכת עיצוב' };
@@ -90,6 +81,8 @@ export default function Shell() {
         <div className="tb-end">
           <Clock />
           <div className="tb-icons">
+            {/* חיפוש מתקדם (שלב 7א): גלובלי; הכפתור בלבד. בלי סימון פעיל כי הוא פותח משטח ולא מדליק מצב */}
+            <ToolbarButton icon={SlidersHorizontal} label="חיפוש מתקדם" onClick={() => { /* TODO: לפתוח את drawer החיפוש המתקדם (מחוץ לתכולת שלב 7א) */ }} />
             <ToolbarButton icon={BookUser} label="ספר טלפונים" active={panel === 'phonebook'} expanded={panel === 'phonebook'} onClick={() => togglePanel('phonebook')} />
             <ToolbarButton icon={MessageSquare} label="צ'אט תמיכה" active={panel === 'chat'} expanded={panel === 'chat'} onClick={() => togglePanel('chat')} />
             <ToolbarButton icon={Bell} label="התראות" active={panel === 'alerts'} expanded={panel === 'alerts'} onClick={() => togglePanel('alerts')} />
@@ -101,15 +94,7 @@ export default function Shell() {
           <CompanyLogo />
         </div>
       </header>
-      <nav className="rail" aria-label="ניווט ראשי">
-        {NAV.map((n) => {
-          const on = n.match(pathname);
-          return (
-            <Button key={n.to} as={Link} to={n.to} variant="rail" active={on} aria-current={on ? 'page' : undefined} aria-label={n.label}
-              icon={<n.icon size={20} aria-hidden="true" />}><span className="rail-label">{n.label}</span></Button>
-          );
-        })}
-      </nav>
+      <NavRail items={NAV} pathname={pathname} />
       <div className="main">
         <Outlet />
         {cfg && (

@@ -1,0 +1,15 @@
+/* שלב 7א: תפריט הצד הראשי. פריטים בגובה אחד ותווית בשורה אחת; מה שלא נכנס בגובה עובר ל"עוד" (בלי גלילה) */
+.rail { position: relative; z-index: var(--z-popover); }
+.rail .ui-btn.rail { height: var(--space-8); min-height: var(--space-8); flex: none; }
+.rail .rail-label { display: block; max-width: 100%; padding-inline: var(--space-1); box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+.rail > .ui-tip, .rail .rail-more { display: block; width: 100%; border-radius: 0; flex: none; }
+.rail > .ui-tip > .ui-btn { width: 100%; }
+.rail .ui-tooltip.side { inset-inline: auto; inset-inline-start: calc(100% + var(--space-2)); }
+.rail-sep { flex: none; height: 1px; margin-inline: var(--space-3); background: var(--border); }
+.rail-more { margin-block-start: auto; position: relative; }
+.rail-more > .ui-btn { width: 100%; }
+.rail-menu { position: absolute; z-index: var(--z-popover); inset-inline-start: calc(100% + var(--space-1)); inset-block-end: 0; display: grid; min-width: 200px; max-height: calc(100vh - var(--top-h) - var(--space-4)); overflow-y: auto; padding: var(--space-1); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-pop); }
+.rail-menuitem { display: flex; align-items: center; gap: var(--space-3); height: var(--row-h); padding: 0 var(--space-3); border-radius: var(--radius-sm); border-inline-start: 2px solid transparent; color: var(--text-secondary); font-size: var(--fs-md); white-space: nowrap; }
+.rail-menuitem:hover, .rail-menuitem:focus-visible { background: var(--surface-raised); color: var(--text-primary); }
+.rail-menuitem:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.rail-menuitem.active { background: var(--accent-bg); color: var(--accent-text); border-inline-start-color: var(--accent); }

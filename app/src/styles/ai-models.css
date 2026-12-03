@@ -45,7 +45,7 @@
 
 .ai-crumbs.deep > .ai-crumb:first-child, .ai-crumbs.deep > .ai-crumb:last-child { flex: none; }
 /* תווית הניווט הראשי ארוכה: נשברת לשתי שורות בתוך הפריט */
-.ui-btn.rail .rail-label { white-space: normal; text-align: center; max-width: 100%; padding-inline: var(--space-1); }
+.ui-btn.rail .rail-label { padding-inline: var(--space-1); } /* שלב 7א: בלי שבירה לשתי שורות, ראו nav.css */
 .ds-w-lg { width: 320px; }
 
 /* רמות 1 ו-2 מינימליות: שורה בודדת 44px */

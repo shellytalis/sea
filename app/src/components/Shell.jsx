@@ -83,6 +83,7 @@ export default function Shell() {
         <div className="tb-spacer" />
         <div className="tb-end">
           <Clock />
+          <span className="tb-sep" aria-hidden="true" />
           <div className="tb-icons">
             <ToolbarButton icon={BookUser} label="ספר טלפונים" active={panel === 'phonebook'} expanded={panel === 'phonebook'} onClick={() => togglePanel('phonebook')} />
             <ToolbarButton icon={MessageSquare} label="צ'אט תמיכה" active={panel === 'chat'} expanded={panel === 'chat'} onClick={() => togglePanel('chat')} />
@@ -90,9 +91,10 @@ export default function Shell() {
             <ToolbarButton icon={light ? Moon : Sun} label={light ? 'מצב כהה' : 'מצב בהיר'} onClick={toggle} />
           </div>
           <span className="tb-sep" aria-hidden="true" />
-          <span className="greeting">שלום, <strong>{USER_NAME}</strong></span>
-          <span className="tb-sep" aria-hidden="true" />
-          <CompanyLogo />
+          <div className="tb-user">
+            <span className="greeting">שלום, <strong>{USER_NAME}</strong></span>
+            <CompanyLogo />
+          </div>
         </div>
       </header>
       <NavRail items={NAV} pathname={pathname} />

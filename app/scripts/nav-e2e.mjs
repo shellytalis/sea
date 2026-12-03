@@ -1,6 +1,6 @@
 /**
- * בדיקת דפדפן לשלב 7א: כפתור "חיפוש מתקדם" בכותרת ותפריט הצד עם "עוד". דורשת שרת פיתוח (הדגל ?navdemo=N קיים רק ב-dev ורק בקוד זמני),
- * Chrome ו-puppeteer-core. הרצה: node scripts/nav-e2e.mjs [outDir]. מצלמת ב-1366x768 לפי מספר היעדים (7, 10, 12).
+ * בדיקת דפדפן לשלב 7א: תפריט הצד עם "עוד". דורשת שרת פיתוח (הדגל ?navdemo=N קיים רק ב-dev ורק בקוד זמני),
+ * Chrome ו-puppeteer-core. הרצה: node scripts/nav-e2e.mjs [outDir]. מצלמת ב-1366x768 לפי מספר היעדים (7, 10, 12). הכותרת נבדקת ב-header-e2e.mjs.
  * כשהדגל navdemo לא קיים בקוד, נבדק רק מקרה ה-7 (הבדיקות של 10 ו-12 מדולגות).
  */
 import puppeteer from 'puppeteer-core';
@@ -34,41 +34,6 @@ const rail = () => page.evaluate(() => {
     inside: items.every((i) => i.getBoundingClientRect().bottom <= r.getBoundingClientRect().bottom + 1),
   };
 });
-
-// ===== כותרת: כפתור חיפוש מתקדם =====
-await open();
-const hdr = await page.evaluate(() => {
-  const icons = [...document.querySelectorAll('.tb-icons button')];
-  const first = icons[0]; const clock = document.querySelector('.clock').getBoundingClientRect();
-  const tb = document.querySelector('.toolbar'); const kids = [...tb.querySelectorAll('.tb-brand, .page-title, .breadcrumb, .tb-end')].map((e) => e.getBoundingClientRect());
-  const rects = icons.map((b) => { const r = b.getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}`; });
-  return {
-    labels: icons.map((b) => b.getAttribute('aria-label')),
-    sizes: [...new Set(rects)], pressed: first.getAttribute('aria-pressed'), expanded: first.getAttribute('aria-expanded'), active: first.classList.contains('active'),
-    nearClock: first.getBoundingClientRect().right <= clock.left - 1 && clock.left - first.getBoundingClientRect().right < 40,
-    svg: first.querySelector('svg')?.getAttribute('class'), tbH: tb.getBoundingClientRect().height, sameRow: new Set(kids.map((k) => Math.round(k.top + k.height / 2))).size <= 2,
-    wraps: tb.scrollWidth > tb.clientWidth,
-  };
-});
-assert.deepEqual(hdr.labels, ['חיפוש מתקדם', 'ספר טלפונים', "צ'אט תמיכה", 'התראות', 'מצב בהיר']);
-assert.deepEqual(hdr.sizes, ['32x32'], 'כל כפתורי הכותרת באותו גודל');
-assert.deepEqual([hdr.pressed, hdr.expanded, hdr.active], [null, null, false], 'אין סימון פעיל');
-assert.match(hdr.svg, /sliders/, 'אייקון מסננים');
-assert.ok(hdr.nearClock && hdr.tbH === 56 && !hdr.wraps, JSON.stringify(hdr));
-await page.hover('.tb-icons button'); await sleep(150);
-await page.mouse.move(5, 400);
-await page.hover('.tb-icons button'); await sleep(300);
-assert.equal(await page.$eval('.tb-icons [role=tooltip]', (e) => e.textContent), 'חיפוש מתקדם');
-await shot('header-search-button');
-await page.mouse.move(5, 400);
-// מקלדת: טאב מגיע לכפתור, טבעת פוקוס גלויה, Enter לא עושה כלום ולא נשבר
-await page.focus('.tb-icons button'); await page.keyboard.press('Shift'); await page.$eval('.tb-icons button', (e) => e.focus({ focusVisible: true })); await sleep(100);
-const ring = await page.$eval('.tb-icons button', (e) => { const c = getComputedStyle(e); return [c.outlineStyle, c.outlineWidth]; });
-assert.ok(ring[0] !== 'none' && parseFloat(ring[1]) >= 2, `טבעת פוקוס: ${ring}`);
-await page.keyboard.press('Enter'); await sleep(100);
-assert.equal(await page.$('.ui-drawer'), null, 'נפתח drawer');
-await page.keyboard.press('Tab'); assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'ספר טלפונים');
-await shot('header-focus');
 
 // ===== תפריט צד: 7 יעדים =====
 await open();

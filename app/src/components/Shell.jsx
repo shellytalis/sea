@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, Outlet, useLocation, useMatch } from 'react-router-dom';
-import { Bell, Sun, Moon, BookUser, MessageSquare, ChevronLeft, SlidersHorizontal } from 'lucide-react';
+import { Bell, Sun, Moon, BookUser, MessageSquare, ChevronLeft } from 'lucide-react';
 import { getCompany } from '../data/companies';
 import { getVessel } from '../data/vessels';
 import { NAV } from '../nav/navItems';
@@ -10,6 +10,7 @@ import Brand from '../ui/Brand';
 import Button from '../ui/Button';
 import Clock from '../ui/Clock';
 import CompanyLogo from '../ui/CompanyLogo';
+import AdvancedSearchButton from './AdvancedSearchButton';
 import NavRail from './NavRail';
 import Drawer from '../ui/Drawer';
 import { Ltr } from '../ui/Ltr';
@@ -77,12 +78,12 @@ export default function Shell() {
       <header className="toolbar">
         <div className="tb-brand"><Brand /></div>
         <PageTitle />
+        {/* חיפוש מתקדם (שלבים 7א-7ב): גלובלי, בין שם המסך לשעון; הכפתור בלבד */}
+        <AdvancedSearchButton onClick={() => { /* TODO: לפתוח את drawer החיפוש המתקדם (מחוץ לתכולת שלב 7ב) */ }} />
         <div className="tb-spacer" />
         <div className="tb-end">
           <Clock />
           <div className="tb-icons">
-            {/* חיפוש מתקדם (שלב 7א): גלובלי; הכפתור בלבד. בלי סימון פעיל כי הוא פותח משטח ולא מדליק מצב */}
-            <ToolbarButton icon={SlidersHorizontal} label="חיפוש מתקדם" onClick={() => { /* TODO: לפתוח את drawer החיפוש המתקדם (מחוץ לתכולת שלב 7א) */ }} />
             <ToolbarButton icon={BookUser} label="ספר טלפונים" active={panel === 'phonebook'} expanded={panel === 'phonebook'} onClick={() => togglePanel('phonebook')} />
             <ToolbarButton icon={MessageSquare} label="צ'אט תמיכה" active={panel === 'chat'} expanded={panel === 'chat'} onClick={() => togglePanel('chat')} />
             <ToolbarButton icon={Bell} label="התראות" active={panel === 'alerts'} expanded={panel === 'alerts'} onClick={() => togglePanel('alerts')} />

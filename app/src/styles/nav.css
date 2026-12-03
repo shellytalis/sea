@@ -1,4 +1,10 @@
 /* שלב 7א: תפריט הצד הראשי. פריטים בגובה אחד ותווית בשורה אחת; מה שלא נכנס בגובה עובר ל"עוד" (בלי גלילה) */
+/* שלב 7ב: כפתור "חיפוש מתקדם" בכותרת: משני, מסגרת דקה בלי מילוי, 32px כמו שאר רכיבי הכותרת; hover כמו כפתורי האייקון */
+.ui-btn.secondary.tb-adv { flex: none; margin-inline-start: var(--space-4); background: transparent; border-color: var(--border-strong); color: var(--text-secondary); font-weight: 400; font-size: var(--fs-md); }
+.ui-btn.secondary.tb-adv:hover:not(:disabled) { background: var(--surface-raised); border-color: var(--border-strong); color: var(--text-primary); }
+.ui-btn.secondary.tb-adv.compact { width: var(--control-h-sm); padding: 0; }
+.toolbar > .ui-tip { margin-inline-start: var(--space-4); }
+.toolbar > .ui-tip > .tb-adv.compact { margin-inline-start: 0; }
 .rail { position: relative; z-index: var(--z-popover); }
 .rail .ui-btn.rail { height: var(--space-8); min-height: var(--space-8); flex: none; }
 .rail .rail-label { display: block; max-width: 100%; padding-inline: var(--space-1); box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }

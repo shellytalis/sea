@@ -179,7 +179,7 @@ export default function CompaniesPage() {
               <Select className="span-2" label="עיר" value={draft.city} options={draft.country ? citiesOf(draft.country) : []} disabled={!draft.country}
                 placeholder={draft.country ? 'הכל' : 'בחר מדינה'} onChange={(e) => setDraft({ ...draft, city: e.target.value })} />
               <MultiSelect className="span-4" label="סוג הקשר" display="summary" options={RELATION_TYPES} value={draft.rel} onChange={(rel) => setDraft({ ...draft, rel })}
-                hint="חברות שיש להן קשר מלפחות אחד מהסוגים שנבחרו" />
+                hint="ניתן לבחור כמה סוגי קשר. חברה נכללת בחיפוש אם יש לה לפחות אחד מהם." />
               <RangeField className="span-4" label="גודל צי" min={0} value={draft.fleet} onChange={(fleet) => setDraft({ ...draft, fleet })} />
               <div className="cs-actions">
                 <span id={hintId} className="sr-only">הזן פרמטר אחד לפחות</span>

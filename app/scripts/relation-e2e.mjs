@@ -12,7 +12,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process
 await p.goto(`${base}/companies`, { waitUntil: 'networkidle0' });
 const field = await p.$eval('.cs-form', (f) => { const t = [...f.querySelectorAll('.ui-field')].find((x) => x.textContent.startsWith('סוג הקשר')); return t ? t.querySelector('.ui-multi-text')?.textContent + '|' + (t.querySelector('.ui-hint')?.textContent ?? '') + '|chips:' + t.querySelectorAll('.ui-chip').length : null; });
 console.log('field', field);
-ok(field === 'הכל|חברות שיש להן קשר מלפחות אחד מהסוגים שנבחרו|chips:0', 'closed field: הכל, hint, no chips');
+ok(field === 'הכל|ניתן לבחור כמה סוגי קשר. חברה נכללת בחיפוש אם יש לה לפחות אחד מהם.|chips:0', 'closed field: הכל, hint, no chips');
 await shot('01-search-filter-closed');
 const btn = await p.evaluateHandle(() => [...document.querySelectorAll('.cs-form .ui-field')].find((x) => x.textContent.startsWith('סוג הקשר')).querySelector('button'));
 await btn.click(); await wait(300);

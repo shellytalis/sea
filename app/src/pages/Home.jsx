@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router-dom';
 import MapView from '../components/MapView';
 import MapSearch from '../components/MapSearch';
 import MapTools from '../components/map-tools/MapTools';
-import VesselDrawer from '../components/VesselDrawer';
 import BroadcastPopup, { vesselBroadcastRows } from '../components/BroadcastPopup';
 import SetDrawer from '../components/SetDrawer';
 import { VESSELS, getVessel } from '../data/vessels';
@@ -44,14 +43,14 @@ export default function Home() {
   const closeDrawer = () => { setDrawerOpen(false); setParams({}, { replace: true }); };
 
   const showDrawer = drawerOpen && !!active;
+  // כלי בודד: חלון "נתוני שידור" צף (שלב 8) במקום המגירה; המגירה העוגנת נשארה רק ל"כל הכלים"
+  const showSetDrawer = showDrawer && mode === 'all';
   const setVessels = [...ids].sort(byColor(colors)).map((id) => getVessel(id)).filter(Boolean);
   // העמודה הראשונה היא בצד ההתחלה (ימין ב-RTL): מגירה מימין, מפה משמאל.
   // החיפוש וכלי המפה הם רכיבים אחים מעל המפה, לא חלק מקוד המפה.
   return (
-    <div className={`workspace${showDrawer ? ' with-drawer' : ''}`}>
-      {showDrawer && (mode === 'all'
-        ? <SetDrawer vessels={setVessels} colors={colors} onActivate={activate} onClose={closeDrawer} />
-        : <VesselDrawer v={active} onClose={closeDrawer} />)}
+    <div className={`workspace${showSetDrawer ? ' with-drawer' : ''}`}>
+      {showSetDrawer && <SetDrawer vessels={setVessels} colors={colors} onActivate={activate} onClose={closeDrawer} />}
       <div className="map-col">
         <MapView vessels={MAP_VESSELS} selectedId={activeId ?? undefined} onMapReady={setMap}
           onSelect={(id) => { if (!blockSelect.current) select(id); }} />

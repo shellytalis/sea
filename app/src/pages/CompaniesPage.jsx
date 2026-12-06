@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Clock, History, PanelLeftOpen, Pencil, Search } from 'lucide-react';
-import { COMPANIES, COMPANY_COUNTRIES, COMPANY_TYPES, EMPTY_QUERY, citiesOf, getCompany, searchCompanies } from '../data/companies';
+import { COMPANIES, COMPANY_COUNTRIES, EMPTY_QUERY, RELATION_TYPES, citiesOf, getCompany, relationSummary, relationText, searchCompanies } from '../data/companies';
 import { searchCompaniesApi } from '../data/api';
 import { hasParams, parseQuery, parseView, queryToParams } from '../data/companyQuery';
 import { Tooltip } from '../ui/Badges';
@@ -19,13 +19,13 @@ import useScrollbarGap from '../ui/useScrollbarGap';
 import { MODEL_COLUMNS, ModelOutputsDetail } from '../components/ModelOutputs';
 
 const fleetText = ([lo, hi]) => (lo === null && hi === null ? '' : `גודל צי ${lo ?? ''}–${hi ?? ''}`);
-const describe = (q) => [q.name.trim(), q.country, q.city, ...q.types, fleetText(q.fleet)].filter(Boolean).join(' · ');
+const describe = (q) => [q.name.trim(), q.country, q.city, ...q.rel, fleetText(q.fleet)].filter(Boolean).join(' · ');
 
 /** דמה: חיפושים וחברות שנצפו לאחרונה (אין עדיין שכבת היסטוריית משתמש) */
 const DEMO_RECENT = [
-  { ...EMPTY_QUERY, types: ['בעלים רשום'], country: 'יוון' },
+  { ...EMPTY_QUERY, rel: ['בעלים רשום'], country: 'יוון' },
   { ...EMPTY_QUERY, city: 'Hong Kong', country: 'הונג קונג', fleet: [50, null] },
-  { ...EMPTY_QUERY, types: ['מפעיל'] },
+  { ...EMPTY_QUERY, rel: ['מפעיל'] },
 ];
 const DEMO_VIEWED = ['c4', 'c13', 'c2', 'c10'];
 
@@ -34,13 +34,21 @@ const NAME_SUGGESTIONS = COMPANIES.map((c) => c.name);
 const SCROLL_KEY = 'sea-cs-scroll';
 const scroller = () => document.querySelector('.cs');
 
-/** תפקידים: עד שניים + "+N" */
-const Roles = ({ list }) => (
-  <span className="roles">
-    {list.slice(0, 2).join(', ')}
-    {list.length > 2 && <span className="roles-more" title={list.slice(2).join(', ')}><Ltr>+{list.length - 2}</Ltr></span>}
-  </span>
-);
+/**
+ * סוג הקשר (שלב 10): טקסט רגיל "בעלים רשום (4), מנהל טכני (2)", לא תגיות. כשמסננים לפי סוג הקשר,
+ * הסוגים שנבחרו מופיעים ראשונים ובמשקל 500 (בלי צבע ובלי רקע). בלי קשרים: "—".
+ */
+const Relations = ({ company, selected }) => {
+  const items = relationSummary(company, selected);
+  if (items.length === 0) return '—';
+  return (
+    <span className="rel-types" title={relationText(company, selected)}>
+      {items.map((x, i) => (
+        <span key={x.type}>{i > 0 && ', '}<span className={x.selected ? 'rel-sel' : undefined}>{x.type} (<Num>{x.count}</Num>)</span></span>
+      ))}
+    </span>
+  );
+};
 
 export default function CompaniesPage() {
   const location = useLocation();
@@ -110,7 +118,7 @@ export default function CompaniesPage() {
     if (q.name.trim()) out.push({ key: 'name', label: `שם: ${q.name.trim()}`, next: { ...q, name: '' } });
     if (q.country) out.push({ key: 'country', label: `מדינה: ${q.country}`, next: { ...q, country: '', city: '' } });
     if (q.city) out.push({ key: 'city', label: `עיר: ${q.city}`, next: { ...q, city: '' } });
-    q.types.forEach((t) => out.push({ key: `t${t}`, label: `סוג: ${t}`, next: { ...q, types: q.types.filter((x) => x !== t) } }));
+    q.rel.forEach((t) => out.push({ key: `r${t}`, label: `סוג הקשר: ${t}`, next: { ...q, rel: q.rel.filter((x) => x !== t) } }));
     if (q.fleet[0] !== null || q.fleet[1] !== null) out.push({ key: 'fleet', label: fleetText(q.fleet), next: { ...q, fleet: [null, null] } });
     return out;
   }, [applied]);
@@ -123,9 +131,8 @@ export default function CompaniesPage() {
     },
     { id: 'country', label: 'מדינה', weight: 10, sort: (c) => c.country, render: (c) => c.country },
     { id: 'city', label: 'עיר', weight: 9, sort: (c) => c.city, render: (c) => <Ltr>{c.city}</Ltr> },
-    { id: 'type', label: 'סוג', weight: 9, sort: (c) => c.type, render: (c) => c.type },
     { id: 'fleet', label: 'גודל צי', weight: 6, align: 'end', sort: (c) => c.fleetSize, render: (c) => <Num>{c.fleetSize}</Num> },
-    { id: 'roles', label: 'תפקידים', weight: 12, render: (c) => <Roles list={c.roleList} /> },
+    { id: 'relation', label: 'סוג הקשר', weight: 20, render: (c) => <Relations company={c} selected={applied.rel} /> },
     ...MODEL_COLUMNS,
     { id: 'updated', label: 'עדכון אחרון', weight: 9, sort: (c) => c.updated, render: (c) => <Num className="sec">{c.updated}</Num> },
     {
@@ -137,10 +144,10 @@ export default function CompaniesPage() {
         </Tooltip>
       ),
     },
-  ], [location.search]); // eslint-disable-line react-hooks/exhaustive-deps
+  ], [location.search, applied.rel]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ברירת מחדל: מתחת ל-1500px עמודת התפקידים מוסתרת (ניתנת להחזרה ב"ניהול עמודות"), כדי שהטבלה תיכנס בלי גלילה אופקית
-  const defaultHidden = typeof window !== 'undefined' && window.innerWidth < 1500 ? ['roles'] : [];
+  // ברירת מחדל: מתחת ל-1500px עמודת סוג הקשר מוסתרת (ניתנת להחזרה ב"ניהול עמודות"), כדי שהטבלה תיכנס בלי גלילה אופקית
+  const defaultHidden = typeof window !== 'undefined' && window.innerWidth < 1500 ? ['relation'] : [];
   const sel = view.selected ? getCompany(view.selected) : null;
   const noResults = isApplied && status === 'done' && results.length === 0;
   useEffect(() => { if (status === 'done' && results.length > 0) setPending(false); }, [status, results.length]);
@@ -168,7 +175,8 @@ export default function CompaniesPage() {
               <Select className="span-2" label="מדינה" value={draft.country} options={COMPANY_COUNTRIES} onChange={(e) => setDraft({ ...draft, country: e.target.value, city: '' })} />
               <Select className="span-2" label="עיר" value={draft.city} options={draft.country ? citiesOf(draft.country) : []} disabled={!draft.country}
                 placeholder={draft.country ? 'הכל' : 'בחר מדינה'} onChange={(e) => setDraft({ ...draft, city: e.target.value })} />
-              <MultiSelect className="span-4" label="סוג חברה" options={COMPANY_TYPES} value={draft.types} onChange={(types) => setDraft({ ...draft, types })} />
+              <MultiSelect className="span-4" label="סוג הקשר" display="summary" options={RELATION_TYPES} value={draft.rel} onChange={(rel) => setDraft({ ...draft, rel })}
+                hint="חברות שיש להן לפחות כלי שיט אחד בסוג הקשר שנבחר" />
               <RangeField className="span-4" label="גודל צי" min={0} value={draft.fleet} onChange={(fleet) => setDraft({ ...draft, fleet })} />
               <div className="cs-actions">
                 <span id={hintId} className="sr-only">הזן פרמטר אחד לפחות</span>
@@ -252,7 +260,7 @@ export default function CompaniesPage() {
         )}
 
         {sel && (
-          <Drawer overlay title={<><Ltr>{sel.name}</Ltr><div className="ui-drawer-sub">{sel.type} · {sel.country}</div></>}
+          <Drawer overlay title={<><Ltr>{sel.name}</Ltr><div className="ui-drawer-sub">{sel.country}</div></>}
             onClose={() => patch({ sel: null })}
             footer={<Button to={`/companies/${sel.id}`} state={{ back: location.search }} variant="primary" icon={<ArrowLeft size={16} aria-hidden="true" />}>פתח פרופיל מלא</Button>}>
             <ModelOutputsDetail outputs={sel.modelOutputs} />
@@ -261,7 +269,7 @@ export default function CompaniesPage() {
               <Facts layout="list" items={[
                 ['מיקום', <>{sel.country}, <Ltr>{sel.city}</Ltr></>],
                 ['גודל צי', <Num>{sel.fleetSize}</Num>],
-                ['תפקידים', sel.roleList.join(', ')],
+                ['סוג הקשר', <Relations key="rel" company={sel} selected={applied.rel} />],
                 ['עדכון אחרון', <Num>{sel.updated}</Num>],
               ]} />
             </section>

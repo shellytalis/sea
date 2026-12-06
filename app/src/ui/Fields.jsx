@@ -51,15 +51,31 @@ export function Autocomplete({ label, value, onChange, suggestions, placeholder,
   );
 }
 
-/** בחירה מרובה כ-dropdown: הנבחרים מוצגים כצ'יפים בתוך השדה */
-export function MultiSelect({ label, options, value, onChange, placeholder = 'הכל', className, maxChips = 2 }) {
+/** טקסט השדה הסגור במצב summary: "הכל" / עד שני ערכים מופרדים בפסיק / "N נבחרו" (שלב 10) */
+export const multiSummary = (value, placeholder = 'הכל') => (value.length === 0 ? placeholder : value.length <= 2 ? value.join(', ') : `${value.length} נבחרו`);
+
+/**
+ * בחירה מרובה כ-dropdown. display="chips" (ברירת מחדל): הנבחרים מוצגים כצ'יפים בתוך השדה.
+ * display="summary": השדה הסגור מציג טקסט בלבד (נחתך עם שלוש נקודות, ו-title מלא), בלי צ'יפים.
+ */
+export function MultiSelect({ label, options, value, onChange, placeholder = 'הכל', className, maxChips = 2, display = 'chips', hint }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const toggle = (o) => onChange(value.includes(o) ? value.filter((x) => x !== o) : [...value, o]);
+  const summary = display === 'summary';
+  const text = multiSummary(value, placeholder);
   return (
-    <Field label={label} id={id} className={className}>
+    <Field label={label} id={id} className={className} hint={hint}>
       <Popover open={open} onClose={() => setOpen(false)} fit panelProps={{ role: 'group', 'aria-label': label }}
-        anchor={
+        anchor={summary ? (
+          <div className="ui-input ui-multi summary">
+            <button type="button" id={id} className="ui-multi-toggle" aria-expanded={open} aria-haspopup="true" title={value.join(', ') || undefined}
+              onClick={() => setOpen(!open)}>
+              <span className={`ui-multi-text${value.length === 0 ? ' ui-multi-ph' : ''}`}>{text}</span>
+              <ChevronDown size={16} aria-hidden="true" />
+            </button>
+          </div>
+        ) : (
           <div className="ui-input ui-multi">
             {value.slice(0, maxChips).map((v) => <Chip key={v} label={v} removeLabel={`הסר ${v}`} onRemove={() => toggle(v)} />)}
             {value.length > maxChips && <span className="ui-chip more" title={value.slice(maxChips).join(', ')}><Ltr>+{value.length - maxChips}</Ltr></span>}
@@ -69,7 +85,7 @@ export function MultiSelect({ label, options, value, onChange, placeholder = 'ה
               <ChevronDown size={16} aria-hidden="true" />
             </button>
           </div>
-        }>
+        )}>
         {options.map((o) => (
           <label key={o} className="ui-check">
             <input type="checkbox" checked={value.includes(o)} onChange={() => toggle(o)} />

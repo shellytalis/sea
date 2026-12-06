@@ -1,5 +1,7 @@
 // מצב חיפוש החברות ב-URL: מסננים, מיון, עימוד, עמודות גלויות והחברה הנבחרת.
-import { EMPTY_QUERY, hasParams } from './companies';
+import { EMPTY_QUERY, hasParams } from './companies.js';
+
+const splitList = (s) => (s ? s.split('|').filter(Boolean) : []);
 
 /** @param {URLSearchParams} p */
 export function parseQuery(p) {
@@ -8,7 +10,8 @@ export function parseQuery(p) {
     name: p.get('name') ?? '',
     country: p.get('country') ?? '',
     city: p.get('city') ?? '',
-    types: p.get('types') ? p.get('types').split('|') : [],
+    // rel = סוגי הקשר (שלב 10); 'types' ישן נקרא כ-rel לתאימות לאחור לקישורים שמורים
+    rel: splitList(p.get('rel') ?? p.get('types')),
     fleet: [num('fmin'), num('fmax')],
   };
 }
@@ -19,7 +22,7 @@ export function queryToParams(q) {
   if (q.name.trim()) out.name = q.name.trim();
   if (q.country) out.country = q.country;
   if (q.city) out.city = q.city;
-  if (q.types.length) out.types = q.types.join('|');
+  if (q.rel.length) out.rel = q.rel.join('|');
   if (q.fleet[0] !== null) out.fmin = String(q.fleet[0]);
   if (q.fleet[1] !== null) out.fmax = String(q.fleet[1]);
   return out;

@@ -146,6 +146,7 @@ export default function DesignPage() {
             <div className="ds-w-sm"><Autocomplete label="Autocomplete" value={name} onChange={setName} suggestions={COMPANIES.map((c) => c.name)} placeholder="נסה: Lotus" /></div>
             <div className="ds-w-sm"><Select label="Select" options={['אפשרות א', 'אפשרות ב']} /></div>
             <div className="ds-w-sm"><MultiSelect label="בחירה מרובה (dropdown)" options={COMPANY_TYPES} value={types} onChange={setTypes} /></div>
+            <div className="ds-w-sm"><MultiSelect label="סוג הקשר (display=summary)" display="summary" options={COMPANY_TYPES} value={types} onChange={setTypes} hint="השדה הסגור מציג טקסט בלבד: הכל / עד שני ערכים / N נבחרו" /></div>
             <div className="ds-w-xs"><RangeField label="שדה טווח" min={0} max={100} value={range} onChange={setRange} /></div>
             <div className="ds-w-xs"><CheckGroup legend="קבוצת סימון" options={['a', 'b']} value={checks} onChange={setChecks} render={(o) => `אפשרות ${o}`} /></div>
           </div>

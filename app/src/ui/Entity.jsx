@@ -161,10 +161,10 @@ export function Metrics({ items }) {
   );
 }
 
-export function StaticTable({ caption, columns, rows, rowKey }) {
+export function StaticTable({ caption, columns, rows, rowKey, sort, onSort }) {
   return (
     <div className="ui-table-scroll bordered">
-      <TableCore caption={caption} columns={columns} rows={rows} rowKey={rowKey} stickyHead={false} className="static" />
+      <TableCore caption={caption} columns={columns} rows={rows} rowKey={rowKey} sort={sort} onSort={onSort} stickyHead={false} className="static" />
     </div>
   );
 }

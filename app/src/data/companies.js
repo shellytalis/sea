@@ -66,13 +66,19 @@ export const MODEL_UPDATED = "2026-11-16";
 
 export const CONFIDENCE_LABEL = { high: "ביטחון גבוה", medium: "ביטחון בינוני", low: "ביטחון נמוך" };
 
-export const COMPANY_TYPES = [
+/**
+ * סוגי הקשר בין חברה לכלי שיט (שלב 10). סוג הקשר הוא מאפיין של הקשר חברה-כלי ולא של החברה:
+ * אותה חברה יכולה להיות בעלים רשום של כלי אחד ומנהל טכני של אחר. הסדר כאן הוא הסדר הקבוע בתצוגה ובמיון.
+ */
+export const RELATION_TYPES = [
   "בעלים רשום",
   "מפעיל",
   "מנהל טכני",
   "מנהל מסחרי",
   "סוכן"
 ];
+/** שם ישן (תאימות לאחור) */
+export const COMPANY_TYPES = RELATION_TYPES;
 const ROWS = [
   [
     "Fjord Marine AS",
@@ -464,6 +470,29 @@ const withFleet = (c) => FLEET_OF[c.id]
   ? { ...c, vesselIds: FLEET_OF[c.id].map(([v]) => v), roles: FLEET_OF[c.id].map(([vessel, role]) => ({ vessel, role })) }
   : c;
 
+/** כלים שבהם משתמשים להשלמת קשרי הדמה (v1-v12 הם כלי ה-VESSELS המלאים) */
+const REL_POOL = ["v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12"];
+/** קשרים כפולים (שלב 10): אותה חברה בשני סוגי קשר לאותו כלי: [כלי, סוג קשר] */
+const DUAL_RELATIONS = {
+  c2: [["v2", "מפעיל"]],
+  c3: [["v3", "מנהל מסחרי"], ["v7", "מנהל מסחרי"]],
+  c13: [["v8", "בעלים רשום"], ["v9", "מנהל טכני"]]
+};
+/**
+ * משלים לכל חברה רשימת קשרים (`roles`: שורה לכל קשר חברה-כלי, בלי כפילות של כלי+סוג) כך שהסוגים בה שווים ל-`roleList`.
+ * דמה: אין מקור נתונים אמיתי לקשרים של רוב החברות.
+ */
+const withRelations = (c, i) => {
+  let roles = c.roles;
+  if (DUAL_RELATIONS[c.id]) roles = [...roles, ...DUAL_RELATIONS[c.id].map(([vessel, role]) => ({ vessel, role }))];
+  else if (!roles.length) {
+    roles = c.roleList.flatMap((role, k) => Array.from({ length: 1 + (i + k) % 3 }, (_, j) => ({ vessel: REL_POOL[(i * 5 + k * 4 + j) % REL_POOL.length], role })));
+  }
+  // roleList = אותם סוגים (סדר קיים קודם), כדי שהסוגים בכל מקום יהיו עקביים עם הקשרים
+  const roleList = [...c.roleList, ...RELATION_TYPES.filter((t) => roles.some((r) => r.role === t) && !c.roleList.includes(t))];
+  return { ...c, roles, roleList, vesselIds: [...new Set(roles.map((r) => r.vessel))] };
+};
+
 /** @type {Company[]} */
 export const COMPANIES = ROWS.map(([name, type, country, city, fleetSize, roleList, updated], i) => ({
   id: `c${i + 1}`,
@@ -489,7 +518,7 @@ export const COMPANIES = ROWS.map(([name, type, country, city, fleetSize, roleLi
     updated
   },
   ...EXTRA[i]
-})).map(withFleet);
+})).map(withFleet).map(withRelations);
 export const FLEET_MAX = 100;
 export const COMPANY_COUNTRIES = [...new Set(COMPANIES.map((c) => c.country))].sort((a, b) => a.localeCompare(b, "he"));
 export const citiesOf = (country) => [...new Set(COMPANIES.filter((c) => c.country === country).map((c) => c.city))].sort();
@@ -497,14 +526,27 @@ export const EMPTY_QUERY = {
   name: "",
   country: "",
   city: "",
-  types: [],
+  rel: [],
   fleet: [null, null]
 };
-export const hasParams = (q) => !!(q.name.trim() || q.country || q.city || q.types.length || q.fleet[0] !== null || q.fleet[1] !== null);
+export const hasParams = (q) => !!(q.name.trim() || q.country || q.city || q.rel.length || q.fleet[0] !== null || q.fleet[1] !== null);
 export function searchCompanies(q) {
   const n = q.name.trim().toLowerCase();
-  return COMPANIES.filter((c) => (!n || c.name.toLowerCase().includes(n)) && (!q.country || c.country === q.country) && (!q.city || c.city === q.city) && (!q.types.length || q.types.includes(c.type)) && c.fleetSize >= (q.fleet[0] ?? 0) && c.fleetSize <= (q.fleet[1] ?? Infinity));
+  return COMPANIES.filter((c) => (!n || c.name.toLowerCase().includes(n)) && (!q.country || c.country === q.country) && (!q.city || c.city === q.city) && (!q.rel.length || c.roles.some((r) => q.rel.includes(r.role))) && c.fleetSize >= (q.fleet[0] ?? 0) && c.fleetSize <= (q.fleet[1] ?? Infinity));
 }
+/**
+ * סוגי הקשר של חברה עם כמות הכלים בכל סוג, בסדר הקבוע. selected: הסוגים שנבחרו בסינון, מופיעים ראשונים (בסדר הקבוע).
+ * @returns {{type: string, count: number, selected: boolean}[]}
+ */
+export function relationSummary(c, selected = []) {
+  const items = RELATION_TYPES.map((type) => ({ type, count: c.roles.filter((r) => r.role === type).length, selected: selected.includes(type) })).filter((x) => x.count > 0);
+  return [...items.filter((x) => x.selected), ...items.filter((x) => !x.selected)];
+}
+/** "בעלים רשום (4), מנהל טכני (2)"; בלי קשרים: "—" */
+export const relationText = (c, selected = []) => relationSummary(c, selected).map((x) => `${x.type} (${x.count})`).join(", ") || "—";
+/** שורה לכל קשר חברה-כלי, בסדר ברירת המחדל: סוג הקשר (הסדר הקבוע) ואז שם כלי השיט */
+export const relationRank = (role) => RELATION_TYPES.indexOf(role);
+
 export const getCompany = (id) => COMPANIES.find((c) => c.id === id);
 
 /**

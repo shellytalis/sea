@@ -1,8 +1,11 @@
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Map } from 'lucide-react';
 import { getCompanyApi } from '../data/api';
 import { getVessel } from '../data/vessels';
-import { historyOf } from '../data/companies';
+import { RELATION_TYPES, historyOf, relationRank } from '../data/companies';
+import { MultiSelect } from '../ui/Fields';
+import { sortRows } from '../ui/Table';
 import { EntityHead, EntityPage, EntityStatus, FactGroup, Section, StaticTable, goSection } from '../ui/Entity';
 import { Tooltip } from '../ui/Badges';
 import Button from '../ui/Button';
@@ -17,7 +20,7 @@ import CompanyRef from '../components/CompanyRef';
 import { VesselFlags } from '../components/VesselFlags';
 
 const SECTIONS = [
-  { id: 'fleet', label: 'צי' },
+  { id: 'fleet', label: 'כלי שיט קשורים' },
   { id: 'relations', label: 'קשרים בין חברות' },
   { id: 'registration', label: 'פרטי רישום ובעלות' },
   { id: 'history', label: 'היסטוריית שינויים' },
@@ -32,9 +35,14 @@ const historyCols = [
   { id: 'src', label: 'מקור', render: (r) => r.source },
 ];
 
+/** מספר שורות מעל הסף הזה (או יותר משני סוגי קשר) מפעיל את סינון סוג הקשר */
+const REL_FILTER_MIN_ROWS = 10;
+
 export default function CompanyPage() {
   const { id } = useParams();
   const { status, data: c, reload } = useAsync(() => getCompanyApi(id), [id]);
+  const [relFilter, setRelFilter] = useState([]);
+  const [sort, setSort] = useState(null);
 
   if (status === 'done' && !c) {
     return (
@@ -45,24 +53,35 @@ export default function CompanyPage() {
   }
   if (status !== 'done') return <EntityStatus status={status} onRetry={reload} />;
 
-  const fleet = c.vesselIds.map(getVessel).filter(Boolean);
   const src = c.stamp;
+  // שורה לכל קשר (חברה-כלי-סוג קשר); ברירת מחדל: סוג הקשר (הסדר הקבוע) ואז שם כלי השיט
+  const allRows = c.roles
+    .map((r) => ({ key: `${r.vessel}:${r.role}`, vessel: getVessel(r.vessel), role: r.role }))
+    .filter((r) => r.vessel)
+    .sort((a, b) => relationRank(a.role) - relationRank(b.role) || a.vessel.name.localeCompare(b.vessel.name, 'en'));
+  const shownTypes = RELATION_TYPES.filter((t) => allRows.some((r) => r.role === t));
+  const showFilter = shownTypes.length > 2 || allRows.length > REL_FILTER_MIN_ROWS;
+  const rows = relFilter.length ? allRows.filter((r) => relFilter.includes(r.role)) : allRows;
+  const vesselCount = (list) => new Set(list.map((r) => r.vessel.id)).size;
+  const available = vesselCount(allRows);
   const columns = [
-    { id: 'name', label: 'שם', weight: 30, render: (v) => <Link to={`/vessels/${v.id}`} className="cell-link"><Ltr>{v.name}</Ltr></Link> },
-    { id: 'imo', label: 'IMO', weight: 14, render: (v) => <Mono>{v.imo}</Mono> },
-    { id: 'type', label: 'סוג', weight: 20, render: (v) => v.type },
-    { id: 'role', label: 'תפקיד החברה', weight: 16, render: (v) => c.roles.find((r) => r.vessel === v.id)?.role ?? '—' },
-    { id: 'flags', label: 'אינדיקטורים', weight: 20, render: (v) => <VesselFlags v={v} withLists={false} compact /> },
+    { id: 'name', label: 'שם כלי השיט', weight: 28, sort: (r) => r.vessel.name.toLowerCase(), render: (r) => <Link to={`/vessels/${r.vessel.id}`} className="cell-link"><Ltr>{r.vessel.name}</Ltr></Link> },
+    { id: 'imo', label: 'IMO', weight: 14, render: (r) => <Mono>{r.vessel.imo}</Mono> },
+    { id: 'relation', label: 'סוג הקשר', weight: 16, sort: (r) => relationRank(r.role), render: (r) => r.role },
+    { id: 'type', label: 'סוג', weight: 20, render: (r) => r.vessel.type },
+    { id: 'flags', label: 'אינדיקטורים', weight: 20, render: (r) => <VesselFlags v={r.vessel} withLists={false} compact /> },
     {
       id: 'map', label: '', srLabel: 'הצג על המפה', width: 48, align: 'end',
-      render: (v) => (
+      render: (r) => (
         <Tooltip text="הצג על המפה">
-          <Button to={`/?v=${v.id}`} variant="icon" size="sm" aria-label={`הצג את ${v.name} על המפה`} icon={<Map size={16} aria-hidden="true" />} />
+          <Button to={`/?v=${r.vessel.id}`} variant="icon" size="sm" aria-label={`הצג את ${r.vessel.name} על המפה`} icon={<Map size={16} aria-hidden="true" />} />
         </Tooltip>
       ),
     },
   ];
-
+  const shown = sort ? sortRows(rows, columns, sort) : rows;
+  const toggleSort = (colId) => setSort(!sort || sort.id !== colId ? { id: colId, dir: 'asc' } : sort.dir === 'asc' ? { id: colId, dir: 'desc' } : null);
+  const countText = rows.length !== vesselCount(rows) ? `${rows.length} קשרים · ${vesselCount(rows)} כלי שיט` : `${vesselCount(rows)} כלי שיט`;
   return (
     <EntityPage resetKey={c.id} sections={SECTIONS}
       header={
@@ -75,14 +94,21 @@ export default function CompanyPage() {
           badges={c.roleList.map((r) => <Chip key={r} tag>{r}</Chip>)} />
       }
       summary={<ModelSummary outputs={c.modelOutputs} onGo={goSection} />}>
-      <Section id="fleet" title="צי" source={src} flush
-        meta={fleet.length > 0 ? <>מוצגים <Num>{fleet.length}</Num> מתוך <Num>{c.fleetSize}</Num> כלים הזמינים במערכת</> : null}>
-        {fleet.length === 0 ? (
-          <EmptyState title="אין כלים משויכים במערכת">
+      <Section id="fleet" title="כלי שיט קשורים" source={src} flush
+        meta={allRows.length > 0 ? <>{countText} · מוצגים <Num>{available}</Num> מתוך <Num>{c.fleetSize}</Num> כלים הזמינים במערכת</> : null}>
+        {allRows.length === 0 ? (
+          <EmptyState title="אין כלי שיט קשורים">
             <span>לחברה מוגדרים <Num>{c.fleetSize}</Num> כלים, אך אף אחד מהם עדיין לא קיים כישות במערכת.</span>
           </EmptyState>
         ) : (
-          <StaticTable caption="כלי השיט של החברה" columns={columns} rows={fleet} rowKey={(v) => v.id} />
+          <>
+            {showFilter && (
+              <div className="rel-filter">
+                <MultiSelect label="סוג הקשר" display="summary" options={shownTypes} value={relFilter} onChange={setRelFilter} />
+              </div>
+            )}
+            <StaticTable caption="כלי שיט קשורים" columns={columns} rows={shown} rowKey={(r) => r.key} sort={sort} onSort={toggleSort} />
+          </>
         )}
       </Section>
 

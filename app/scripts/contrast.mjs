@@ -27,6 +27,15 @@ for (const [name, t] of Object.entries(themes)) {
   for (const bg of BG) for (const fg of TEXT) pairs.push([fg, bg, 4.5, 'טקסט']);
   for (const bg of BG) pairs.push(['--border-strong', bg, 3, 'רכיב UI'], ['--focus', bg, 3, 'רכיב UI']);
   pairs.push(['--on-accent', '--accent', 4.5, 'טקסט'], ['--accent-text', '--accent-bg', 4.5, 'טקסט'], ['--text-primary', '--accent-bg', 4.5, 'טקסט']);
+  // שלב 10: מספר הכמות בעמודת סוג הקשר: טקסט משני על --fill-ghost-hover מעל --surface (ומעל --bg-base)
+  for (const base of ['--surface', '--bg-base', '--surface-raised']) {
+    const baseRgb = parseColor(t[base], t).rgb;
+    const bgc = over(parseColor(t['--fill-ghost-hover'], t), baseRgb);
+    for (const fg of ['--text-secondary', '--text-primary']) {
+      const r = ratio(parseColor(t[fg], t).rgb, bgc);
+      rows.push({ theme: name, fg, bg: `--fill-ghost-hover על ${base}`, kind: 'טקסט', min: 4.5, ratio: +r.toFixed(2), ok: r >= 4.5 });
+    }
+  }
   for (const [fg, bg, min, kind] of pairs) {
     const bgc = over(parseColor(t[bg], t), [0, 0, 0]);
     const fgc = over(parseColor(t[fg], t), bgc);

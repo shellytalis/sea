@@ -36,21 +36,27 @@ const SCROLL_KEY = 'sea-cs-scroll';
 const scroller = () => document.querySelector('.cs');
 
 /**
- * סוג הקשר (שלב 10): טקסט רגיל "בעלים רשום (4), מנהל טכני (2)", לא תגיות. כשמסננים לפי סוג הקשר,
- * הסוגים שנבחרו מופיעים ראשונים ובמשקל 500 (בלי צבע ובלי רקע). בלי קשרים: "—".
+ * סוג הקשר (שלב 10): שורה אחת, בלי שבירה (חיתוך עם שלוש נקודות ו-title מלא). כל סוג: שם וליד הכמות כמספר קטן
+ * (מונו, 12px, רקע ניטרלי), הסוגים מופרדים ב-"·". סדר קבוע תמיד (בעלים רשום, מפעיל, מנהל טכני, מנהל מסחרי, סוכן).
+ * בלי סינון: הכול --text-primary ורגיל. עם סינון: הנבחרים 500 ו---text-primary, השאר --text-secondary. בלי קשרים: "—".
  */
 const Relations = ({ company, selected }) => {
-  const items = relationSummary(company, selected);
+  const items = relationSummary(company);
   if (items.length === 0) return '—';
+  const filtered = selected.length > 0;
   return (
-    <span className="rel-types" title={relationText(company, selected)}>
+    <span className="rel-types" title={relationText(company)}>
       {items.map((x, i) => (
-        <span key={x.type}>{i > 0 && ', '}<span className={x.selected ? 'rel-sel' : undefined}>{x.type} (<Num>{x.count}</Num>)</span></span>
+        <span key={x.type}>
+          {i > 0 && <span className="rel-sep" aria-hidden="true"> · </span>}
+          <span className={filtered ? (selected.includes(x.type) ? 'rel-sel' : 'rel-dim') : undefined}>
+            {x.type}<Ltr className="rel-count"><span className="sr-only"> </span>{x.count}</Ltr>
+          </span>
+        </span>
       ))}
     </span>
   );
 };
-
 export default function CompaniesPage() {
   const location = useLocation();
   const [params, setParams] = useSearchParams();

@@ -61,6 +61,11 @@
   --bg-base: #0b1220;
   --surface: #111a2b;
   --surface-raised: #162238;
+  /* שלב 9: כותרת משנית בתוך חלון, ומשטח חלון צף (ב-Dark זהים למראה הקודם) */
+  --surface-subhead: #162238;
+  --surface-window: var(--surface);
+  /* רקע ריחוף שקוף על שורות (עזר ראייה בלבד) */
+  --fill-ghost-hover: rgba(230, 236, 245, 0.06);
   --border: #243049;
   --border-subtle: #1a2539;
   --border-strong: #5b6e8f;
@@ -125,28 +130,32 @@
 }
 
 :root[data-theme='light'] {
-  --bg-base: #f4f7fb;
-  --surface: #ffffff;
+  /* שלב 9: פלטת Light (slate כחלחל; לבן רק למשטחים מורמים וחלונות) */
+  --bg-base: #eef2f7;
+  --surface: #f6f8fb;
   --surface-raised: #ffffff;
-  --border: #d9e1ec;
+  --surface-subhead: #f1f4f9;
+  --surface-window: #ffffff;
+  --fill-ghost-hover: rgba(15, 27, 45, 0.05);
+  --border: #dce2ec;
   --border-subtle: #e8edf5;
-  --border-strong: #74849e;
+  --border-strong: #7a8aa3;
   --text-primary: #0f1b2d;
-  --text-secondary: #52627d;
-  --text-tertiary: #5c6b85;
-  --accent: #1d5fd1;
+  --text-secondary: #4a5a73;
+  --text-tertiary: #5f6e86;
+  --accent: #1d5fd0;
   --accent-hover: #174fb0;
-  --accent-text: #1d5fd1;
-  --accent-bg: rgba(29, 95, 209, 0.1);
+  --accent-text: #1d5fd0;
+  --accent-bg: #e6eefc;
   --on-accent: #ffffff;
   --focus: #1d5fd1;
 
   /* TODO (Light מושהית): --map-draw, --map-vessel-1..10, --map-halo, --map-handle לא הוגדרו, כרגע יורשים את ערכי ה-Dark */
 
-  --sev-low: #0f7b53;
-  --sev-medium: #8a5a00;
+  --sev-low: #1b7a4b;
+  --sev-medium: #9a5b00;
   --sev-high: #a34000;
-  --sev-critical: #c4281f;
+  --sev-critical: #b42318;
   --sev-unassessed: #5c6b85;
   --sev-none: #5c6b85;
 

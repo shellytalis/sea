@@ -38,20 +38,17 @@ const scroller = () => document.querySelector('.cs');
 /**
  * סוג הקשר (שלב 10): שורה אחת, בלי שבירה (חיתוך עם שלוש נקודות ו-title מלא). כל סוג: שם וליד הכמות כמספר קטן
  * (מונו, 12px, רקע ניטרלי), הסוגים מופרדים ב-"·". סדר קבוע תמיד (בעלים רשום, מפעיל, מנהל טכני, מנהל מסחרי, סוכן).
- * בלי סינון: הכול --text-primary ורגיל. עם סינון: הנבחרים 500 ו---text-primary, השאר --text-secondary. בלי קשרים: "—".
+ * כל הסוגים באותה עוצמה (אותו משקל ואותו צבע) בכל מצב, גם כשיש סינון: אין הדגשה או החלשה לפי הסינון. בלי קשרים: "—".
  */
-const Relations = ({ company, selected }) => {
+const Relations = ({ company }) => {
   const items = relationSummary(company);
   if (items.length === 0) return '—';
-  const filtered = selected.length > 0;
   return (
     <span className="rel-types" title={relationText(company)}>
       {items.map((x, i) => (
         <span key={x.type}>
           {i > 0 && <span className="rel-sep" aria-hidden="true"> · </span>}
-          <span className={filtered ? (selected.includes(x.type) ? 'rel-sel' : 'rel-dim') : undefined}>
-            {x.type}<Ltr className="rel-count"><span className="sr-only"> </span>{x.count}</Ltr>
-          </span>
+          {x.type}<Ltr className="rel-count"><span className="sr-only"> </span>{x.count}</Ltr>
         </span>
       ))}
     </span>
@@ -140,7 +137,7 @@ export default function CompaniesPage() {
     { id: 'country', label: 'מדינה', weight: 10, sort: (c) => c.country, render: (c) => c.country },
     { id: 'city', label: 'עיר', weight: 9, sort: (c) => c.city, render: (c) => <Ltr>{c.city}</Ltr> },
     { id: 'fleet', label: 'גודל צי', weight: 6, align: 'end', sort: (c) => c.fleetSize, render: (c) => <Num>{c.fleetSize}</Num> },
-    { id: 'relation', label: 'סוג הקשר', weight: 18, render: (c) => <Relations company={c} selected={applied.rel} /> },
+    { id: 'relation', label: 'סוג הקשר', weight: 18, render: (c) => <Relations company={c} /> },
     ...MODEL_COLUMNS,
     { id: 'updated', label: 'עדכון אחרון', weight: 9, sort: (c) => c.updated, render: (c) => <Num className="sec">{c.updated}</Num> },
     {
@@ -152,7 +149,7 @@ export default function CompaniesPage() {
         </Tooltip>
       ),
     },
-  ], [location.search, applied.rel]); // eslint-disable-line react-hooks/exhaustive-deps
+  ], [location.search]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // סוג הקשר תמיד גלוי כברירת מחדל. כדי שהטבלה תיכנס בלי גלילה אופקית ב-1280px, מתחת ל-1500px מוסתרת במקומו עמודת "פרופיל"
   // (ואם צריך, אחריה "קבוצה" ו"עדכון אחרון", בסדר הזה); ניתנת להחזרה ב"ניהול עמודות"
@@ -278,7 +275,7 @@ export default function CompaniesPage() {
               <Facts layout="list" items={[
                 ['מיקום', <>{sel.country}, <Ltr>{sel.city}</Ltr></>],
                 ['גודל צי', <Num>{sel.fleetSize}</Num>],
-                ['סוג הקשר', <Relations key="rel" company={sel} selected={applied.rel} />],
+                ['סוג הקשר', <Relations key="rel" company={sel} />],
                 ['עדכון אחרון', <Num>{sel.updated}</Num>],
               ]} />
             </section>

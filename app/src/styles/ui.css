@@ -339,8 +339,6 @@
 /* שלב 10: סוג הקשר */
 /* סוג הקשר בטבלת תוצאות: שורה אחת עם חיתוך; הכמות כמספר קטן ברקע ניטרלי (--fill-ghost-hover) אחרי השם */
 .rel-types { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); }
-.rel-sel { font-weight: 500; color: var(--text-primary); }
-.rel-dim { color: var(--text-secondary); }
 .rel-sep { color: var(--text-tertiary); }
 .rel-count { display: inline-block; margin-inline-start: var(--space-1); padding: 0 var(--space-1); border-radius: var(--radius-sm); background: var(--fill-ghost-hover); color: var(--text-secondary); font-family: var(--mono); font-size: var(--fs-xs); line-height: var(--lh-xs); font-variant-numeric: tabular-nums; font-weight: 400; }
 .rel-filter { padding: var(--space-3) var(--space-4); max-width: 320px; }

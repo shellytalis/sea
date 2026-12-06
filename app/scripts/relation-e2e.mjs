@@ -38,7 +38,7 @@ console.log('heads', heads.join(' | '));
 ok(!heads.includes('סוג') && !heads.includes('תפקידים') && heads.includes('סוג הקשר'), 'columns');
 const rowsTxt = await p.$$eval('tbody tr', (a) => a.map((r) => r.children[4]?.textContent.trim()));
 console.log(rowsTxt.join('\n'));
-ok(await p.$$eval('.rel-sel', (a) => a.length > 0 && getComputedStyle(a[0]).fontWeight === '500'), 'selected types weight 500');
+ok(await p.$$eval('.rel-types', (a) => a.length > 0 && a.every((e) => getComputedStyle(e).fontWeight === getComputedStyle(a[0]).fontWeight && getComputedStyle(e).color === getComputedStyle(a[0]).color) && !document.querySelector('.rel-sel, .rel-dim')), 'with filter: all relation types same weight and color (no emphasis)');
 ok(await p.$$eval('thead th', (a) => !a.find((x) => x.textContent.trim() === 'סוג הקשר')?.querySelector('button')), 'relation column not sortable');
 const chips = await p.$$eval('.cs-summary .ui-chip', (a) => a.map((x) => x.textContent.trim()));
 console.log('chips', chips.join(' | '));

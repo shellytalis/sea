@@ -62,11 +62,10 @@ test('דאטה: קיימים לפחות שני קשרים כפולים (שני �
   const dual = COMPANIES.filter((c) => c.roles.length > c.vesselIds.length);
   assert.ok(dual.length >= 2);
 });
-test('relationSummary / relationText: סדר קבוע, כמויות, נבחרים ראשונים, ו"—" בלי קשרים', () => {
+test('relationSummary / relationText: סדר קבוע וכמויות, ו"—" בלי קשרים', () => {
   const c = { roles: [{ vessel: 'a', role: 'מנהל טכני' }, { vessel: 'b', role: 'מנהל טכני' }, { vessel: 'c', role: 'בעלים רשום' }] };
   assert.equal(relationText(c), 'בעלים רשום (1), מנהל טכני (2)');
-  assert.equal(relationText(c, ['מנהל טכני']), 'מנהל טכני (2), בעלים רשום (1)');
-  assert.deepEqual(relationSummary(c, ['מנהל טכני']).map((x) => x.selected), [true, false]);
+  assert.deepEqual(relationSummary(c).map((x) => x.type), ['בעלים רשום', 'מנהל טכני']);
   assert.equal(relationText({ roles: [] }), '—');
 });
 
@@ -82,4 +81,15 @@ test('multiSummary: השדה הסגור בסינון "או"', () => {
   assert.equal(multiSummary(['בעלים רשום', 'מנהל טכני']), 'בעלים רשום או מנהל טכני');
   assert.equal(multiSummary(['א', 'ב', 'ג']), '3 נבחרו (לפחות אחד מהם)');
   assert.equal(multiSummary(['א', 'ב', 'ג', 'ד']), '4 נבחרו (לפחות אחד מהם)');
+});
+test('סינון לפי סוג הקשר לא משנה את תצוגת הקשרים של החברה ולא את מיון התוצאות', () => {
+  const all = ids({ fleet: [0, null] });
+  const filtered = searchCompanies({ ...EMPTY_QUERY, rel: ['מנהל טכני'] });
+  // סדר התוצאות זהה לסדר ב-COMPANIES (הסינון רק מסנן, לא ממיין)
+  assert.deepEqual(filtered.map((c) => c.id), all.filter((id) => filtered.some((c) => c.id === id)));
+  // התצוגה אינה תלויה בסינון: relationText מקבל חברה בלבד
+  const c = filtered.find((x) => x.roles.some((r) => r.role !== 'מנהל טכני'));
+  assert.ok(c);
+  assert.equal(relationText(c), relationText(COMPANIES.find((x) => x.id === c.id)));
+  assert.equal(relationText.length, 1);
 });

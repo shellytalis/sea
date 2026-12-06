@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { multiSummary } from '../ui/multiSummary.js';
-import { COMPANIES, EMPTY_QUERY, RELATION_TYPES, hasParams, orText, relationSummary, relationText, searchCompanies } from '../data/companies.js';
+import { COMPANIES, EMPTY_QUERY, RELATION_TYPES, hasParams, orText, relationSummary, visibleRelations, relationText, searchCompanies } from '../data/companies.js';
 import { parseQuery, queryToParams } from '../data/companyQuery.js';
 
 const P = (s) => new URLSearchParams(s);
@@ -92,4 +92,31 @@ test('סינון לפי סוג הקשר לא משנה את תצוגת הקשרי
   assert.ok(c);
   assert.equal(relationText(c), relationText(COMPANIES.find((x) => x.id === c.id)));
   assert.equal(relationText.length, 1);
+});
+test('סדר קבוע של שבעת סוגי הקשר', () => {
+  assert.deepEqual(RELATION_TYPES, ['בעלים רשום', 'מפעיל', 'מנהל ISM', 'מנהל טכני', 'מנהל מסחרי', 'בעלים נהנה', 'סוכן']);
+});
+test('דאטה: קיימת חברה עם 7 סוגי קשר וחברה עם 5, וכל סוגי הקשר מוצגים בסדר הקבוע', () => {
+  const sizes = COMPANIES.map((c) => relationSummary(c).length);
+  assert.ok(sizes.includes(7) && sizes.includes(5) && sizes.includes(2));
+  for (const c of COMPANIES) {
+    const order = relationSummary(c).map((x) => RELATION_TYPES.indexOf(x.type));
+    assert.deepEqual(order, [...order].sort((a, b) => a - b), c.id);
+  }
+});
+const mk = (types) => types.map((type) => ({ type, count: 1 }));
+test('visibleRelations: עד 3 גלויים, בלי "+N" כשיש 3 או פחות', () => {
+  assert.equal(visibleRelations(mk(RELATION_TYPES.slice(0, 3))).hidden.length, 0);
+  const r = visibleRelations(mk(RELATION_TYPES));
+  assert.deepEqual(r.visible.map((x) => x.type), RELATION_TYPES.slice(0, 3));
+  assert.equal(r.hidden.length, 4, 'N = מספר הסוגים הנוספים');
+});
+test('visibleRelations: הנבחרים תמיד גלויים, השאר לפי הסדר הקבוע, והתצוגה בסדר קבוע', () => {
+  const r = visibleRelations(mk(RELATION_TYPES), ['סוכן', 'בעלים נהנה']);
+  assert.deepEqual(r.visible.map((x) => x.type), ['בעלים רשום', 'בעלים נהנה', 'סוכן']);
+  assert.deepEqual(r.hidden.map((x) => x.type), ['מפעיל', 'מנהל ISM', 'מנהל טכני', 'מנהל מסחרי']);
+  const one = visibleRelations(mk(RELATION_TYPES), ['מנהל טכני']);
+  assert.deepEqual(one.visible.map((x) => x.type), ['בעלים רשום', 'מפעיל', 'מנהל טכני']);
+  const many = visibleRelations(mk(RELATION_TYPES), ['מפעיל', 'מנהל ISM', 'מנהל טכני', 'סוכן']);
+  assert.deepEqual(many.visible.map((x) => x.type), ['מפעיל', 'מנהל ISM', 'מנהל טכני'], 'יותר מ-3 נבחרים: הראשונים בסדר הקבוע');
 });

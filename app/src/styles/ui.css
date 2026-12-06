@@ -338,7 +338,16 @@
 .ib[aria-expanded='true'] > .ib-tip { display: none; }
 /* שלב 10: סוג הקשר */
 /* סוג הקשר בטבלת תוצאות: שורה אחת עם חיתוך; הכמות כמספר קטן ברקע ניטרלי (--fill-ghost-hover) אחרי השם */
-.rel-types { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); }
+.rel-types { display: flex; align-items: center; gap: var(--space-2); min-width: 0; max-width: 100%; color: var(--text-primary); }
+.rel-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rel-types.wrap { align-items: flex-start; }
+.rel-types.wrap .rel-text { white-space: normal; }
+.rel-types .ui-pop-wrap { flex: none; }
+/* "+N": כפתור outline קטן (סוגי קשר נוספים), פותח Popover עם הרשימה המלאה */
+.rel-more { display: inline-flex; align-items: center; height: var(--lh-sm); padding: 0 var(--space-2); background: transparent; border: 1px solid var(--border-strong); border-radius: var(--radius-full); color: var(--text-secondary); font-family: var(--mono); font-size: var(--fs-xs); line-height: var(--lh-xs); cursor: pointer; }
+.rel-more:hover, .rel-more[aria-expanded='true'] { color: var(--text-primary); background: var(--fill-ghost-hover); }
+.rel-pop { list-style: none; margin: 0; padding: var(--space-2) var(--space-3); display: grid; gap: var(--space-2); min-width: 200px; }
+.rel-pop li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
 .rel-sep { color: var(--text-tertiary); }
 .rel-count { display: inline-block; margin-inline-start: var(--space-1); padding: 0 var(--space-1); border-radius: var(--radius-sm); background: var(--fill-ghost-hover); color: var(--text-secondary); font-family: var(--mono); font-size: var(--fs-xs); line-height: var(--lh-xs); font-variant-numeric: tabular-nums; font-weight: 400; }
 .rel-filter { padding: var(--space-3) var(--space-4); max-width: 320px; }

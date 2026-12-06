@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Clock, History, PanelLeftOpen, Pencil, Search } from 'lucide-react';
-import { COMPANIES, COMPANY_COUNTRIES, EMPTY_QUERY, RELATION_TYPES, citiesOf, getCompany, relationSummary, orText, relationText, searchCompanies } from '../data/companies';
+import { COMPANIES, COMPANY_COUNTRIES, EMPTY_QUERY, RELATION_TYPES, citiesOf, getCompany, relationSummary, orText, searchCompanies, visibleRelations } from '../data/companies';
 import { searchCompaniesApi } from '../data/api';
 import { hasParams, parseQuery, parseView, queryToParams } from '../data/companyQuery';
 import { Tooltip } from '../ui/Badges';
@@ -10,6 +10,7 @@ import Chip from '../ui/Chip';
 import { Ltr, Num } from '../ui/Ltr';
 import { Autocomplete, MultiSelect, RangeField, Select } from '../ui/Fields';
 import Panel from '../ui/Panel';
+import Popover from '../ui/Popover';
 import DataTable from '../ui/DataTable';
 import Drawer from '../ui/Drawer';
 import { Facts } from '../ui/Entity';
@@ -36,21 +37,57 @@ const SCROLL_KEY = 'sea-cs-scroll';
 const scroller = () => document.querySelector('.cs');
 
 /**
- * סוג הקשר (שלב 10): שורה אחת, בלי שבירה (חיתוך עם שלוש נקודות ו-title מלא). כל סוג: שם וליד הכמות כמספר קטן
- * (מונו, 12px, רקע ניטרלי), הסוגים מופרדים ב-"·". סדר קבוע תמיד (בעלים רשום, מפעיל, מנהל טכני, מנהל מסחרי, סוכן).
- * כל הסוגים באותה עוצמה (אותו משקל ואותו צבע) בכל מצב, גם כשיש סינון: אין הדגשה או החלשה לפי הסינון. בלי קשרים: "—".
+ * סוג הקשר (שלב 10): שורה אחת בלי שבירה. עד 3 סוגים, בסדר קבוע (בעלים רשום, מפעיל, מנהל ISM, מנהל טכני, מנהל מסחרי,
+ * בעלים נהנה, סוכן); כשיש יותר, אחריהם כפתור "+N" (N = מספר הסוגים הנוספים) שפותח Popover עם כל הסוגים והכמויות.
+ * כל סוג: שם וליד הכמות כמספר קטן (מונו, 12px, רקע ניטרלי), מופרדים ב-"·". הסוגים שנבחרו בסינון נכנסים תמיד לגלויים,
+ * בלי הדגשה או החלשה (כל הסוגים באותה עוצמה). אם הטקסט לא נכנס: חיתוך עם שלוש נקודות, "+N" נשאר גלוי. אין title.
+ * all: הרשימה המלאה בלי "+N" (בתצוגה המהירה). בלי קשרים: "—".
  */
-const Relations = ({ company }) => {
+const Relations = ({ company, selected = [], all = false }) => {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState(null);
+  const btn = useRef(null);
+  // החלונית ממוקמת ב-fixed ביחס לכפתור (הטבלה גוללת ויש בה overflow שחותך חלונית רגילה); נסגרת בגלילה ובשינוי גודל
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = () => setOpen(false);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => { window.removeEventListener('scroll', close, true); window.removeEventListener('resize', close); };
+  }, [open]);
+  const toggle = () => {
+    if (!open && btn.current) {
+      const r = btn.current.getBoundingClientRect();
+      const below = window.innerHeight - r.bottom > 260;
+      setPos({ position: 'fixed', insetInlineStart: 'auto', insetInlineEnd: 'auto', left: 'auto', right: window.innerWidth - r.right,
+        ...(below ? { top: r.bottom + 4, bottom: 'auto' } : { bottom: window.innerHeight - r.top + 4, top: 'auto' }) });
+    }
+    setOpen(!open);
+  };
   const items = relationSummary(company);
   if (items.length === 0) return '—';
+  const { visible, hidden } = all ? { visible: items, hidden: [] } : visibleRelations(items, selected);
   return (
-    <span className="rel-types" title={relationText(company)}>
-      {items.map((x, i) => (
-        <span key={x.type}>
-          {i > 0 && <span className="rel-sep" aria-hidden="true"> · </span>}
-          {x.type}<Ltr className="rel-count"><span className="sr-only"> </span>{x.count}</Ltr>
-        </span>
-      ))}
+    <span className={`rel-types${all ? ' wrap' : ''}`}>
+      <span className="rel-text">
+        {visible.map((x, i) => (
+          <span key={x.type}>
+            {i > 0 && <span className="rel-sep" aria-hidden="true"> · </span>}
+            {x.type}<Ltr className="rel-count"><span className="sr-only"> </span>{x.count}</Ltr>
+          </span>
+        ))}
+      </span>
+      {hidden.length > 0 && (
+        <Popover open={open} onClose={() => setOpen(false)} panelProps={{ role: 'dialog', 'aria-label': 'סוגי הקשר של החברה', style: pos ?? undefined }}
+          anchor={
+            <button type="button" ref={btn} className="rel-more" aria-label={`עוד ${hidden.length} סוגי קשר`} aria-haspopup="dialog" aria-expanded={open}
+              onClick={toggle}><Ltr>+{hidden.length}</Ltr></button>
+          }>
+          <ul className="rel-pop">
+            {items.map((x) => <li key={x.type}><span>{x.type}</span><Ltr className="rel-count">{x.count}</Ltr></li>)}
+          </ul>
+        </Popover>
+      )}
     </span>
   );
 };
@@ -137,7 +174,7 @@ export default function CompaniesPage() {
     { id: 'country', label: 'מדינה', weight: 10, sort: (c) => c.country, render: (c) => c.country },
     { id: 'city', label: 'עיר', weight: 9, sort: (c) => c.city, render: (c) => <Ltr>{c.city}</Ltr> },
     { id: 'fleet', label: 'גודל צי', weight: 6, align: 'end', sort: (c) => c.fleetSize, render: (c) => <Num>{c.fleetSize}</Num> },
-    { id: 'relation', label: 'סוג הקשר', weight: 18, render: (c) => <Relations company={c} /> },
+    { id: 'relation', label: 'סוג הקשר', weight: 18, render: (c) => <Relations company={c} selected={applied.rel} /> },
     ...MODEL_COLUMNS,
     { id: 'updated', label: 'עדכון אחרון', weight: 9, sort: (c) => c.updated, render: (c) => <Num className="sec">{c.updated}</Num> },
     {
@@ -149,7 +186,7 @@ export default function CompaniesPage() {
         </Tooltip>
       ),
     },
-  ], [location.search]); // eslint-disable-line react-hooks/exhaustive-deps
+  ], [location.search, applied.rel]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // סוג הקשר תמיד גלוי כברירת מחדל. כדי שהטבלה תיכנס בלי גלילה אופקית ב-1280px, מתחת ל-1500px מוסתרת במקומו עמודת "פרופיל"
   // (ואם צריך, אחריה "קבוצה" ו"עדכון אחרון", בסדר הזה); ניתנת להחזרה ב"ניהול עמודות"
@@ -275,7 +312,7 @@ export default function CompaniesPage() {
               <Facts layout="list" items={[
                 ['מיקום', <>{sel.country}, <Ltr>{sel.city}</Ltr></>],
                 ['גודל צי', <Num>{sel.fleetSize}</Num>],
-                ['סוג הקשר', <Relations key="rel" company={sel} />],
+                ['סוג הקשר', <Relations key="rel" company={sel} all />],
                 ['עדכון אחרון', <Num>{sel.updated}</Num>],
               ]} />
             </section>

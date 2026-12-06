@@ -73,8 +73,10 @@ export const CONFIDENCE_LABEL = { high: "ביטחון גבוה", medium: "ביט
 export const RELATION_TYPES = [
   "בעלים רשום",
   "מפעיל",
+  "מנהל ISM",
   "מנהל טכני",
   "מנהל מסחרי",
+  "בעלים נהנה",
   "סוכן"
 ];
 /** שם ישן (תאימות לאחור) */
@@ -295,6 +297,24 @@ const ROWS = [
     13,
     ["בעלים רשום"],
     "2026-06-21"
+  ],
+  [
+    "Atlantic Maritime Holdings",
+    "בעלים רשום",
+    "ליבריה",
+    "Monrovia",
+    34,
+    ["בעלים רשום", "בעלים נהנה", "מפעיל", "מנהל ISM", "מנהל טכני"],
+    "2026-11-04"
+  ],
+  [
+    "Universal Ship Services",
+    "בעלים רשום",
+    "קפריסין",
+    "Limassol",
+    48,
+    ["בעלים רשום", "מפעיל", "מנהל ISM", "מנהל טכני", "מנהל מסחרי", "בעלים נהנה", "סוכן"],
+    "2026-11-05"
   ]
 ];
 /** פרטים מורחבים שקיימים כבר לשש החברות הראשונות (דף הפרופיל) */
@@ -380,6 +400,8 @@ const PROFILE_BY_TYPE = {
   "מפעיל": "מפעיל",
   "מנהל טכני": "מנהל צד שלישי",
   "מנהל מסחרי": "מנהל צד שלישי",
+  "מנהל ISM": "מנהל צד שלישי",
+  "בעלים נהנה": "חברת אחזקות",
   "סוכן": "ללא פעילות נראית"
 };
 const NO_GROUP = { state: "none", reasons: ["נבדקו בעלות, ניהול, כתובת ובעלי תפקידים: לא נמצאו קשרים עם חברות אחרות"], ...STAMP };
@@ -469,6 +491,20 @@ const FLEET_OF = {
 const withFleet = (c) => FLEET_OF[c.id]
   ? { ...c, vesselIds: FLEET_OF[c.id].map(([v]) => v), roles: FLEET_OF[c.id].map(([vessel, role]) => ({ vessel, role })) }
   : c;
+
+/**
+ * אילו סוגי קשר מוצגים בתא (עד max). הסוגים שנבחרו בסינון נכנסים תמיד לגלויים (אם יש יותר מ-max נבחרים: הראשונים בסדר הקבוע),
+ * והשאר ממולא לפי הסדר הקבוע; התצוגה תמיד בסדר הקבוע. hidden: מה שנשאר מחוץ לשורה ("+N").
+ * @param {{type: string, count: number}[]} items בסדר הקבוע
+ * @returns {{visible: {type: string, count: number}[], hidden: {type: string, count: number}[]}}
+ */
+export function visibleRelations(items, selected = [], max = 3) {
+  if (items.length <= max) return { visible: items, hidden: [] };
+  const picked = new Set();
+  for (const x of items) if (selected.includes(x.type) && picked.size < max) picked.add(x.type);
+  for (const x of items) if (picked.size < max) picked.add(x.type);
+  return { visible: items.filter((x) => picked.has(x.type)), hidden: items.filter((x) => !picked.has(x.type)) };
+}
 
 /** כלים שבהם משתמשים להשלמת קשרי הדמה (v1-v12 הם כלי ה-VESSELS המלאים) */
 const REL_POOL = ["v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12"];

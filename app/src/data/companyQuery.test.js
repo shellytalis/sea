@@ -1,6 +1,7 @@
-﻿import test from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
-import { COMPANIES, EMPTY_QUERY, RELATION_TYPES, hasParams, relationSummary, relationText, searchCompanies } from '../data/companies.js';
+import { multiSummary } from '../ui/multiSummary.js';
+import { COMPANIES, EMPTY_QUERY, RELATION_TYPES, hasParams, orText, relationSummary, relationText, searchCompanies } from '../data/companies.js';
 import { parseQuery, queryToParams } from '../data/companyQuery.js';
 
 const P = (s) => new URLSearchParams(s);
@@ -67,4 +68,18 @@ test('relationSummary / relationText: סדר קבוע, כמויות, נבחרי�
   assert.equal(relationText(c, ['מנהל טכני']), 'מנהל טכני (2), בעלים רשום (1)');
   assert.deepEqual(relationSummary(c, ['מנהל טכני']).map((x) => x.selected), [true, false]);
   assert.equal(relationText({ roles: [] }), '—');
+});
+
+test('orText: ניסוח "או" לפי מספר הערכים', () => {
+  assert.equal(orText(['בעלים רשום']), 'בעלים רשום');
+  assert.equal(orText(['בעלים רשום', 'מנהל טכני']), 'בעלים רשום או מנהל טכני');
+  assert.equal(orText(['בעלים רשום', 'מפעיל', 'מנהל טכני']), 'בעלים רשום, מפעיל או מנהל טכני');
+  assert.equal(orText([]), '');
+});
+test('multiSummary: השדה הסגור בסינון "או"', () => {
+  assert.equal(multiSummary([]), 'הכל');
+  assert.equal(multiSummary(['מפעיל']), 'מפעיל');
+  assert.equal(multiSummary(['בעלים רשום', 'מנהל טכני']), 'בעלים רשום או מנהל טכני');
+  assert.equal(multiSummary(['א', 'ב', 'ג']), '3 נבחרו (לפחות אחד מהם)');
+  assert.equal(multiSummary(['א', 'ב', 'ג', 'ד']), '4 נבחרו (לפחות אחד מהם)');
 });

@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { multiSummary } from './multiSummary';
 import { ChevronDown } from 'lucide-react';
 import Chip from './Chip';
 import Combobox from './Combobox';
@@ -50,9 +51,6 @@ export function Autocomplete({ label, value, onChange, suggestions, placeholder,
     </Field>
   );
 }
-
-/** טקסט השדה הסגור במצב summary: "הכל" / עד שני ערכים מופרדים בפסיק / "N נבחרו" (שלב 10) */
-export const multiSummary = (value, placeholder = 'הכל') => (value.length === 0 ? placeholder : value.length <= 2 ? value.join(', ') : `${value.length} נבחרו`);
 
 /**
  * בחירה מרובה כ-dropdown. display="chips" (ברירת מחדל): הנבחרים מוצגים כצ'יפים בתוך השדה.

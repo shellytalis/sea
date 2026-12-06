@@ -12,7 +12,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process
 await p.goto(`${base}/companies`, { waitUntil: 'networkidle0' });
 const field = await p.$eval('.cs-form', (f) => { const t = [...f.querySelectorAll('.ui-field')].find((x) => x.textContent.startsWith('סוג הקשר')); return t ? t.querySelector('.ui-multi-text')?.textContent + '|' + (t.querySelector('.ui-hint')?.textContent ?? '') + '|chips:' + t.querySelectorAll('.ui-chip').length : null; });
 console.log('field', field);
-ok(field === 'הכל|חברות שיש להן לפחות כלי שיט אחד בסוג הקשר שנבחר|chips:0', 'closed field: הכל, hint, no chips');
+ok(field === 'הכל|חברות שיש להן קשר מלפחות אחד מהסוגים שנבחרו|chips:0', 'closed field: הכל, hint, no chips');
 await shot('01-search-filter-closed');
 const btn = await p.evaluateHandle(() => [...document.querySelectorAll('.cs-form .ui-field')].find((x) => x.textContent.startsWith('סוג הקשר')).querySelector('button'));
 await btn.click(); await wait(300);
@@ -29,7 +29,7 @@ ok(exp === 'false', 'Esc closes dropdown');
 await btn.click(); await wait(200);
 for (const label of ['מנהל טכני', 'מפעיל']) { await (await p.evaluateHandle((l) => [...document.querySelectorAll('.ui-check')].find((x) => x.textContent.trim() === l).querySelector('input'), label)).click(); }
 txt = await p.$eval('.cs-form .ui-multi-text', (e) => e.textContent);
-ok(txt === '3 נבחרו', '3 selected: ' + txt);
+ok(txt === '3 נבחרו (לפחות אחד מהם)', '3 selected: ' + txt);
 ok(await p.$eval('.cs-form .ui-multi-toggle', (e) => e.title.includes('בעלים רשום') ), 'title has full list');
 await shot('03-filter-3-selected');
 await p.goto(`${base}/companies?rel=${encodeURIComponent('בעלים רשום|מנהל טכני')}`, { waitUntil: 'networkidle0' }); await wait(800);
@@ -42,11 +42,35 @@ ok(await p.$$eval('.rel-sel', (a) => a.length > 0 && getComputedStyle(a[0]).font
 ok(await p.$$eval('thead th', (a) => !a.find((x) => x.textContent.trim() === 'סוג הקשר')?.querySelector('button')), 'relation column not sortable');
 const chips = await p.$$eval('.cs-summary .ui-chip', (a) => a.map((x) => x.textContent.trim()));
 console.log('chips', chips.join(' | '));
-ok(chips.every((c) => c.startsWith('סוג הקשר:')), 'chip labels');
+ok(chips.length === 1 && chips[0] === 'סוג הקשר: בעלים רשום או מנהל טכני', 'one chip for the OR filter: ' + chips[0]);
 await shot('04-results-filtered');
 // legacy
 await p.goto(`${base}/companies?types=${encodeURIComponent('מפעיל')}`, { waitUntil: 'networkidle0' }); await wait(800);
 ok((await p.$$eval('.cs-summary .ui-chip', (a) => a.map((x) => x.textContent.trim()))).join() === 'סוג הקשר: מפעיל', 'legacy ?types= works');
+// שני ערכים נבחרים: שדה סגור "A או B", צ'יף אחד, ללא גלילה אופקית, צילומים ב-1280 וב-1920
+for (const w of [1280, 1920]) {
+  await p.setViewport({ width: w, height: 900 });
+  await p.goto(`${base}/companies?rel=${encodeURIComponent('בעלים רשום|מנהל טכני')}`, { waitUntil: 'networkidle0' }); await wait(800);
+  const hs = await p.$$eval('thead th', (a) => a.map((x) => x.textContent.trim()));
+  ok(hs.includes('סוג הקשר'), `[${w}] relation column visible by default`);
+  if (w === 1280) ok(!hs.includes('פרופיל'), 'profile hidden by default at 1280');
+  const sw = await p.$eval('.ui-table-scroll', (e) => [e.scrollWidth, e.clientWidth]);
+  ok(sw[0] <= sw[1] + 1, `[${w}] no horizontal scroll ${sw}`);
+  console.log(`[${w}] columns:`, hs.filter(Boolean).join(' | '));
+  await shot(`08-results-summary-${w}`);
+  await (await p.evaluateHandle(() => [...document.querySelectorAll('.cs-summary button')].find((b) => b.textContent.includes('ערוך חיפוש')))).click(); await wait(400);
+  const fld = await p.$eval('.cs-form .ui-multi-text', (e) => e.textContent);
+  ok(fld === 'בעלים רשום או מנהל טכני', `[${w}] closed field: ${fld}`);
+  ok((await p.$$eval('.cs-form .ui-multi .ui-chip', (a) => a.length)) === 0, `[${w}] no chips in field`);
+  await shot(`09-form-two-selected-${w}`);
+}
+await p.setViewport({ width: 1920, height: 1080 });
+// ה-X מסיר את כל הסינון
+await p.goto(`${base}/companies?rel=${encodeURIComponent('בעלים רשום|מנהל טכני')}&country=${encodeURIComponent('יוון')}`, { waitUntil: 'networkidle0' }); await wait(800);
+await (await p.evaluateHandle(() => [...document.querySelectorAll('.cs-summary .ui-chip')].find((c) => c.textContent.trim().startsWith('סוג הקשר')).querySelector('button'))).click(); await wait(500);
+// (הצ'יף הראשון הוא מדינה או סוג הקשר לפי סדר; בודקים שאין עוד סוג הקשר)
+const left = await p.$$eval('.cs-summary .ui-chip', (a) => a.map((x) => x.textContent.trim()));
+ok(left.length === 1 && left[0].startsWith('מדינה'), 'X removes the whole relation filter: ' + left.join('|'));
 // company page
 await p.goto(`${base}/companies/c2`, { waitUntil: 'networkidle0' }); await wait(800);
 const meta = await p.$eval('#fleet', (s) => s.textContent);

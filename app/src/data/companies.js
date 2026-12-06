@@ -542,6 +542,8 @@ export function relationSummary(c, selected = []) {
   const items = RELATION_TYPES.map((type) => ({ type, count: c.roles.filter((r) => r.role === type).length, selected: selected.includes(type) })).filter((x) => x.count > 0);
   return [...items.filter((x) => x.selected), ...items.filter((x) => !x.selected)];
 }
+/** ניסוח "או" לרשימת סוגי קשר שנבחרו: "A", "A או B", "A, B או C" (חברה נכללת אם יש לה קשר מלפחות אחד מהם) */
+export const orText = (list) => (list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} או ${list[list.length - 1]}`);
 /** "בעלים רשום (4), מנהל טכני (2)"; בלי קשרים: "—" */
 export const relationText = (c, selected = []) => relationSummary(c, selected).map((x) => `${x.type} (${x.count})`).join(", ") || "—";
 /** שורה לכל קשר חברה-כלי, בסדר ברירת המחדל: סוג הקשר (הסדר הקבוע) ואז שם כלי השיט */

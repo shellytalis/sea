@@ -198,6 +198,15 @@
 123. **מיפוי טוקנים:** `--surface-1` אינו קיים, נעשה שימוש ב-`--surface-raised`; `--text-accent` → `--accent-text`; `--radius` → `--radius-md` (4px; שני ערכי רדיוס בלבד במערכת, ולא 12px). מסגרת `0.5px solid var(--border-strong)`.
 124. **מזעור:** אין מצב מזעור באפליקציה, ולכן הכפתור מוצג מושבת (`aria-disabled`) עם tooltip "מצב מזעור טרם הוגדר". "התמקד במפה": אין התנהגות קיימת בחלון; בוצע אותו `easeTo` שהמפה עושה בבחירת כלי (מרכז על הכלי, זום מינימלי 6, 600ms) מהחוץ, בלי לגעת ב-`MapView`.
 125. **בדיקות:** `scripts/broadcast-e2e.mjs` (שדות וסדר, LTR, רוחב, גלילה, סדר Tab, Esc, IMO, שורה אחרת לא עושה כלום, מעט שדות). 119 בדיקות יחידה עוברות; אין קובץ הגדרות ESLint בפרויקט ולכן אין lint להרצה. דוגמה ב-`/design`.
+## שלב 9: פלטת Light ו-Dark, והיררכיה בחלון "נתוני שידור"
+
+מימוש לפי `prompt-stage9-light-dark-palette.md`. `MapView` לא נגע. Dark נשאר כפי שהיה (ערכי הטוקנים לא שונו), מלבד סעיפים א1-א2.
+126. **טוקנים שהיו:** `--bg-base`, `--surface`, `--surface-raised`, `--border`, `--border-subtle`, `--border-strong`, `--text-primary/secondary/tertiary`, `--accent`, `--accent-hover`, `--accent-text`, `--accent-bg`, `--on-accent`, `--focus`, `--ui-active-line`, `--sev-*`, צללים. **נוספו (בשני המצבים):** `--surface-subhead` (כותרת משנית בחלון), `--surface-window` (חלון/פופ-אפ צף; ב-Dark שווה ל-`--surface`), `--fill-ghost-hover` (לא היה קיים). מיפוי לשמות בפרומפט: surface-0 = `--bg-base`, surface-1 = `--surface`, surface-2 = `--surface-raised`; סכנה/הצלחה/אזהרה = `--sev-critical/low/medium`.
+127. **`data-theme`:** נקבע על `<html>` (`document.documentElement.dataset.theme`): סקריפט ב-`index.html` קורא `localStorage['sea-theme']` (ברירת מחדל dark), והשינוי בזמן ריצה דרך `useTheme().setTheme` ב-`ui/prefs.js`. מתג שמש/ירח כבר קיים בכותרת מלפני שלב זה (לא נבנה מתג חדש).
+128. **ערכי Light:** לפי טבלת הפרומפט, כולל `--sev-critical #b42318`, `--sev-low #1b7a4b`, `--sev-medium #9a5b00`. `--sev-high` נשאר `#a34000`.
+129. **התאמות ניגודיות (`scripts/contrast.mjs`, `npm run contrast`; 106 זוגות בשני המצבים, כולם עוברים):** `--text-tertiary` ב-Light: `#6b7a93` (3.87:1 על `#eef2f7`) → `#5f6e86` (4.60). `--border-strong` ב-Light: `#c3ccda` (1.44:1, רכיב UI דורש 3) → `#7a8aa3` (3.12 על הרקע הכהה ביותר). זה כהה מהצעת הפרומפט, כי הטוקן משמש מסגרות של שדות ופקדים. Dark: כל הזוגות עוברים, לא שונה כלום.
+130. **חלון "נתוני שידור":** "נתוני שידור" מוחלשת (`--text-secondary`, `--fs-sm`, משקל 400); ריחוף על שורה `--fill-ghost-hover` בלי שינוי גובה, סמן רגיל (pointer רק על IMO); רקעי החלון והכותרת המשנית בטוקנים החדשים.
+131. **hex קשיחים:** מחוץ ל-`tokens.css` ול-`MapView` (מוקפא) לא נמצאו. ב-`DesignPage.jsx` שורה 408 מזכירה `#4dd3ff` רק כטקסט בהסבר.
 ## שלב 2: תוצרי מודל בדף החברה
 
 מימוש לפי `prompt-stage2-company-models.md`. הכול דמה ומסומן "הצעה". המפה לא נגעה.

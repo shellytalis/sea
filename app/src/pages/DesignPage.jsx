@@ -31,6 +31,8 @@ import { collectFacts } from '../snapshot/collect';
 import { peerStats } from '../snapshot/peers';
 import { buildSnapshot } from '../snapshot/compose';
 import Panel from '../ui/Panel';
+import BroadcastPopup, { vesselBroadcastRows } from '../components/BroadcastPopup';
+import { VESSELS, getVessel } from '../data/vessels';
 import Tabs from '../ui/Tabs';
 
 const COLORS = ['bg-base', 'surface', 'surface-raised', 'border', 'border-strong', 'text-primary', 'text-secondary', 'text-tertiary', 'accent', 'accent-text', 'focus'];
@@ -193,6 +195,15 @@ export default function DesignPage() {
               </Drawer>
             </div>
           )}
+        </section>
+
+        <section>
+          <h2>חלון "נתוני שידור"</h2>
+          <p className="sub">חלון צף: כותרת עם שם LTR, מזעור וסגירה; שורת "נתוני שידור" עם "התמקד במפה"; רשימה שטוחה. רוחב {`--bp-w`} (340px), גובה מקסימלי לרשימה {`--bp-list-max-h`} (6 שורות), מעבר לכך גלילה פנימית עם פס דק. IMO הוא הקישור היחיד לדף הכלי. אין מצב מזעור באפליקציה, לכן הכפתור מושבת.</p>
+          <div className="bp-demo">
+            <BroadcastPopup name={VESSELS[0].name} onClose={() => {}} onFocusMap={() => {}} rows={vesselBroadcastRows(getVessel(VESSELS[0].id))} />
+            <BroadcastPopup name={VESSELS[0].name} onClose={() => {}} onFocusMap={() => {}} rows={vesselBroadcastRows(getVessel(VESSELS[0].id)).slice(0, 3)} />
+          </div>
         </section>
 
         <section>

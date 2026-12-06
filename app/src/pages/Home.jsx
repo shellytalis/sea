@@ -4,6 +4,7 @@ import MapView from '../components/MapView';
 import MapSearch from '../components/MapSearch';
 import MapTools from '../components/map-tools/MapTools';
 import VesselDrawer from '../components/VesselDrawer';
+import BroadcastPopup, { vesselBroadcastRows } from '../components/BroadcastPopup';
 import SetDrawer from '../components/SetDrawer';
 import { VESSELS, getVessel } from '../data/vessels';
 import { useVesselSet } from '../state/vesselSet';
@@ -54,6 +55,10 @@ export default function Home() {
       <div className="map-col">
         <MapView vessels={MAP_VESSELS} selectedId={activeId ?? undefined} onMapReady={setMap}
           onSelect={(id) => { if (!blockSelect.current) select(id); }} />
+        {showDrawer && mode !== 'all' && (
+          <BroadcastPopup className="bp-float" name={active.name} rows={vesselBroadcastRows(active)} onClose={closeDrawer}
+            onFocusMap={() => map?.easeTo({ center: [active.lon, active.lat], zoom: Math.max(map.getZoom(), 6), duration: 600 })} />
+        )}
         <MapTools map={map} vessels={VESSELS} blockRef={blockSelect} onActivate={activate} onSelectVessel={select}>
           <MapSearch onPickVessel={select} />
         </MapTools>

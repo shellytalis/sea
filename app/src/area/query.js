@@ -9,8 +9,8 @@ import { MAX_AREA_KM2, MAX_POINTS } from './thresholds.js';
  * @typedef {Object} AreaEvent
  * @property {string} id
  * @property {string} activity
- * @property {{id: string, name: string, imo: string, mmsi: string, flag: string|null}} vessel
- * @property {{id: string, name: string, imo: string, mmsi: string, flag: string|null}} [vessel2]  מפגש STS: אירוע אחד עם שני כלים (BR-03)
+ * @property {{id: string, name: string, imo: string, mmsi: string, flag: string|null, type: string|null}} vessel
+ * @property {{id: string, name: string, imo: string, mmsi: string, flag: string|null, type: string|null}} [vessel2]  מפגש STS: אירוע אחד עם שני כלים (BR-03)
  * @property {number} start  ms
  * @property {number|null} [end]  ms; חסר = ממשיך
  * @property {number} lat  נקודת העיגון

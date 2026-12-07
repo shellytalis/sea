@@ -34,7 +34,8 @@ for (const w of widths) {
   page.on('pageerror', (e) => problems.push(`[${w}] pageerror: ${e.message}`));
   const shot = (name) => page.screenshot({ path: `${OUT}/${name}-${w}.png` });
   const load = async (query = '') => {
-    await page.goto(`${BASE}/${query}`, { waitUntil: 'networkidle0' });
+    // שלב 11: הלשונית "כלים בשטח" ובורר הטווח מנוטרלים כברירת מחדל; ?areaOn מפעיל אותם לבדיקת הקוד שנשמר
+    await page.goto(`${BASE}/${query ? `${query}&` : '?'}areaOn=now,range`, { waitUntil: 'networkidle0' });
     await page.waitForFunction(() => !!window.__seaMap && document.querySelector('.mt-bar'));
     await sleep(500);
   };
@@ -52,7 +53,7 @@ for (const w of widths) {
     await page.evaluate((pts) => {
       const lons = pts.map((p) => p[0]);
       const lats = pts.map((p) => p[1]);
-      window.__seaMap.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: { top: 150, bottom: 150, left: 640, right: 120 }, duration: 0, maxZoom: 12 });
+      window.__seaMap.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: { top: 150, bottom: 150, left: 730, right: 100 }, duration: 0, maxZoom: 12 });
     }, poly);
     await sleep(900);
   };
@@ -70,7 +71,7 @@ for (const w of widths) {
   const pick = (label) => page.evaluate((l) => [...document.querySelectorAll('.area-act')].find((b) => b.textContent.includes(l)).click(), label);
   const pointSum = () => page.evaluate(() => [...document.querySelectorAll('.map-event')].length + [...document.querySelectorAll('.map-cluster')].reduce((s, e) => s + Number(e.textContent), 0));
   const panelW = () => page.evaluate(() => Math.round(document.querySelector('.area-panel').getBoundingClientRect().width));
-  const clear = async () => { await page.evaluate(() => [...document.querySelectorAll('.area-panel .mt-clear-link')][0].click()); await sleep(300); };
+  const clear = async () => { await page.evaluate(() => [...document.querySelectorAll('.area-panel .panel-head button')].find((b) => b.textContent.includes('בחר שטח מחדש')).click()); await sleep(300); };
 
   // ===== 1. שרטוט: ידיות, סגירה, פוליגון חוצה את עצמו =====
   await load();
@@ -144,23 +145,9 @@ for (const w of widths) {
   assert.ok(dotColor.startsWith('rgb(182, 124, 236)'), `[${w}] צבע נקודות עגינה (סגול) ${dotColor}`);
   assert.ok(await page.evaluate(() => !/[●▲◆■◌✓]/.test(document.querySelector('.area-legend').textContent) && !document.querySelector('.area-legend svg')), `[${w}] אייקונים או צורות חומרה במקרא`);
   await shot('03-dense-anchorage');
-  // 5ב.1: כותרת מקטע דביקה בגלילה (גוף הפאנל הוא אזור הגלילה היחיד)
-  await page.evaluate(() => { document.querySelector('.area-panel .panel-body').scrollTop = 900; });
-  await sleep(250);
-  const sticky = await page.evaluate(() => {
-    const body = document.querySelector('.area-panel .panel-body');
-    const b = body.getBoundingClientRect(); const h = document.querySelector('.area-section-head').getBoundingClientRect(); const th = document.querySelector('.area-table thead th').getBoundingClientRect();
-    return { top: Math.round(h.top - b.top), th: Math.round(th.top - h.bottom), text: document.querySelector('.area-section-head').textContent, scrolled: body.scrollTop, legendHidden: document.querySelector('.area-legend').getBoundingClientRect().bottom < b.top + 1, label: document.querySelector('.area-section-head').getAttribute('aria-label'), nested: [...document.querySelectorAll('.area-results, .area-table, .area-tabpanel')].some((e) => getComputedStyle(e).overflowY !== 'visible') };
-  });
-  assert.ok(sticky.scrolled > 0 && sticky.legendHidden, `[${w}] לא גללנו: ${JSON.stringify(sticky)}`);
-  assert.ok(Math.abs(sticky.top) <= 1 && Math.abs(sticky.th) <= 1, `[${w}] כותרות לא דביקות: ${JSON.stringify(sticky)}`);
-  assert.match(sticky.text, /עגינה והמתנה.*31 אירועים/);
-  assert.equal(sticky.label, 'החלף פעילות');
-  assert.equal(sticky.nested, false, `[${w}] גלילה פנימית נוספת`);
-  await shot('02-sticky-header');
-  await page.click('.area-section-head');
-  await sleep(900);
-  assert.equal(await page.$eval('.area-panel .panel-body', (e) => e.scrollTop), 0, `[${w}] לחיצה על הכותרת לא גללה למקרא`);
+  // שלב 11: אין כותרת מקטע; כותרות העמודות דביקות בראש הגלילה הפנימית של כרטיס הטבלה
+  assert.equal(await page.$('.area-section-head'), null, `[${w}] נשארה כותרת מקטע`);
+  assert.equal(await page.$eval('.area-table thead th', (e) => getComputedStyle(e).position), 'sticky');
   await shot('01-legend-no-scroll');
 
   // מיון לפי כלי
@@ -216,7 +203,7 @@ for (const w of widths) {
 
   // ייצוא CSV
   await page.evaluate(() => { window.__csv = null; const o = URL.createObjectURL; URL.createObjectURL = (b) => { b.arrayBuffer().then((buf) => { window.__csv = new TextDecoder('utf-8', { ignoreBOM: true }).decode(buf); }); return o.call(URL, b); }; });
-  await page.evaluate(() => [...document.querySelectorAll('.area-panel .panel-foot button')].find((b) => b.textContent.includes('ייצוא CSV')).click());
+  await page.evaluate(() => [...document.querySelectorAll('.area-table-box .panel-head button')].find((b) => b.textContent.includes('ייצוא CSV')).click());
   await page.waitForFunction(() => window.__csv != null);
   const csv = await page.evaluate(() => window.__csv);
   const lines = csv.split('\r\n');
@@ -279,7 +266,7 @@ for (const w of widths) {
   await pick('שיטוט');
   await sleep(200);
   assert.match(await page.$eval('.area-status', (e) => e.textContent), /זה לא אומר שאין אירועים/);
-  assert.equal(await page.evaluate(() => [...document.querySelectorAll('.area-panel .panel-foot button')].find((b) => b.textContent.includes('ייצוא CSV')).disabled), true, `[${w}] CSV פעיל ב"לא נבדק"`);
+  assert.equal(await page.evaluate(() => [...document.querySelectorAll('.area-table-box .panel-head button')].find((b) => b.textContent.includes('ייצוא CSV')).disabled), true, `[${w}] CSV פעיל ב"לא נבדק"`);
   await shot('06-uncovered');
   await clear();
   await draw(AREAS.huge);
@@ -300,7 +287,7 @@ for (const w of widths) {
   await sleep(300);
   c = await counts();
   assert.equal(c['עגינה והמתנה'], '31', `[${w}] במקרא תמיד המספר המלא`);
-  assert.match(await page.$eval('.area-section-meta', (e) => e.textContent), /מוצגים 20 מתוך 31/);
+  assert.match(await page.$eval('.area-limit', (e) => e.textContent), /מוצגים האירועים החדשים ביותר/);
   assert.equal(await page.evaluate(() => document.querySelectorAll('.area-row').length), 20);
   assert.equal(await pointSum(), 20, `[${w}] נקודות מעל תקרה`);
   await shot('09-cap');

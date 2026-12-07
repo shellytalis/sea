@@ -34,7 +34,7 @@ function rng(seed) {
 }
 
 const POOL = [...VESSELS, ...EXTRA_VESSELS];
-const ref = (v) => ({ id: v.id, name: v.name, imo: v.imo, mmsi: v.mmsi, flag: v.flag ?? null });
+const ref = (v) => ({ id: v.id, name: v.name, imo: v.imo, mmsi: v.mmsi, flag: v.flag ?? null, type: v.type ?? null });
 const pick = (i) => ref(POOL[((i % POOL.length) + POOL.length) % POOL.length]);
 
 const events = [];

@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Calendar, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Calendar, Download, RotateCcw, X } from 'lucide-react';
 import Panel from '../../ui/Panel';
 import Button from '../../ui/Button';
+import { Tooltip } from '../../ui/Badges';
 import { EmptyState, ErrorState, TableSkeleton } from '../../ui/States';
 import { Ltr, Num } from '../../ui/Ltr';
 import { ACTIVITIES, activityById } from '../../area/activities';
 import { buildAreaCsv, downloadCsv } from '../../area/csv';
+import { nowTabOn, rangeEditableOn } from '../../area/flags';
 import { eventDuration, orderVessels, summarizeResult } from '../../area/query';
 import { MAX_RANGE_DAYS } from '../../area/thresholds';
 import { fmtDay, fmtFull, fmtTime, spanLabel } from '../../map/range';
@@ -14,18 +16,21 @@ import { pointsOf } from '../../area/terrainRows';
 import { terrainHint, terrainKeyHint } from '../../area/hints';
 import { ManualList, ModeSwitch } from './AreaInput';
 import ActivityDot from './ActivityDot';
+import AreaChart from './AreaChart';
 import { RangePopover } from './Toolbars';
-import { TerrainControls, TerrainList } from './ToolPanel';
+import { TerrainControls, TerrainList, coord } from './ToolPanel';
 
 /** קיצורי הטווח של ניתוח אזור (7 / 30 / 90 יום), באותו רכיב בורר כמו בסרגל כלי השיט */
 const AREA_PRESETS = [{ hours: 168, label: '7 י׳' }, { hours: 720, label: '30 י׳' }, { hours: 2160, label: '90 י׳' }];
-const TABS = [{ id: 'range', label: 'פעילויות בטווח' }, { id: 'now', label: 'כלים בשטח כעת' }];
+const TABS = [{ id: 'range', label: 'פעילות בשטח' }, { id: 'now', label: 'כלים בשטח' }];
 const COLS = [
   { id: 'start', label: 'התחלה' },
   { id: 'vessel', label: 'כלי' },
+  { id: 'location', label: 'מיקום' },
   { id: 'duration', label: 'משך' },
   { id: 'source', label: 'מקור' },
 ];
+const TIP_DELAY = 250;
 
 /** משך לתצוגה בטבלה: ממשיך (עם משך עד עכשיו), רגעי (שינוי זהות) או משך רגיל */
 export function durationText(e, now) {
@@ -34,38 +39,7 @@ export function durationText(e, now) {
   return e.end == null ? `ממשיך, ${text}` : text;
 }
 
-const sortValue = { start: (e) => e.start, vessel: (e) => e.vessel.name, duration: (e, now) => eventDuration(e, now), source: (e) => e.source };
-
-
-const eventsWord = (n) => (n === 1 ? 'אירוע אחד' : `${n} אירועים`);
-
-/**
- * כותרת מקטע דביקה מעל הטבלה: איזו פעילות ואיזה טווח הטבלה מציגה, גם כשהמקרא והטווח יצאו מהמסך בגלילה.
- * לחיצה (או Enter) גוללת לראש גוף הפאנל, למקרא, להחלפת פעילות. נטענת: שלד במקום המספר.
- */
-function SectionHeader({ analysis: a }) {
-  const act = activityById(a.activity);
-  const count = a.result?.counts[a.activity];
-  const loading = a.status === 'loading';
-  const goTop = (e) => {
-    const body = e.currentTarget.closest('.panel-body');
-    body?.scrollTo({ top: 0, behavior: 'smooth' });
-    body?.querySelector('.area-act[aria-checked=true]')?.focus({ preventScroll: true });
-  };
-  if (!act) return null;
-  return (
-    <button type="button" className="area-section-head" aria-label="החלף פעילות" onClick={goTop}>
-      <ActivityDot id={act.id} />
-      <span className="area-section-name">{act.label}</span>
-      {loading || typeof count !== 'number' ? <span className="area-act-skel" aria-hidden="true" /> : (
-        <span className="area-section-meta">
-          {a.shown.limited ? <>מוצגים <Num>{a.shown.shown.length}</Num> מתוך <Num>{a.shown.total}</Num></> : eventsWord(count)}
-          {' · '}<Num>{fmtDay(a.range.from)}–{fmtDay(a.range.to)}</Num>
-        </span>
-      )}
-    </button>
-  );
-}
+const sortValue = { start: (e) => e.start, vessel: (e) => e.vessel.name, location: (e) => e.lat * 1000 + e.lon, duration: (e, now) => eventDuration(e, now), source: (e) => e.source };
 
 function Legend({ analysis: a }) {
   const loading = a.status === 'loading';
@@ -97,7 +71,7 @@ function Legend({ analysis: a }) {
   );
 }
 
-/** שורת סיכום מתחת למקרא: סך הפעילויות וכלי שיט ייחודיים בשטח ובטווח (פעילות "לא נבדק" לא נכללת) */
+/** שורת סיכום מתחת לרשימה: סך הפעילויות וכלי שיט ייחודיים בשטח ובטווח (פעילות "לא נבדק" לא נכללת). קבועה לכל הטווח ולא תלויה בבחירה */
 function Totals({ analysis: a }) {
   const s = useMemo(() => (a.result ? summarizeResult(a.result) : null), [a.result]);
   if (a.status === 'loading' || !s) return <p className="area-totals" aria-hidden="true"><span className="area-act-skel" /></p>;
@@ -123,7 +97,6 @@ function EventsTable({ analysis: a, now, onSelect }) {
   const toggle = (id) => setSort((s) => (s.key === id ? { key: id, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key: id, dir: id === 'start' || id === 'duration' ? 'desc' : 'asc' }));
   return (
     <div className="area-results">
-      <SectionHeader analysis={a} />
       {a.shown.limited && (
         <p className="mt-note area-limit" role="status">
           מוצגים האירועים החדשים ביותר. כדי לראות את השאר, צמצם את השטח או את הטווח. ייצוא CSV כולל את כולם.
@@ -148,6 +121,7 @@ function EventsTable({ analysis: a, now, onSelect }) {
               onClick={() => onSelect(e.id)} onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onSelect(e.id); } }}>
               <td><Num>{fmtDay(e.start)} {fmtTime(e.start)}</Num></td>
               <td>{orderVessels(e).map((v, i) => <span key={v.id}>{i > 0 && ' ↔ '}<Ltr className="cell-name">{v.name}</Ltr></span>)}</td>
+              <td className="area-loc"><Ltr>{coord([e.lon, e.lat])}</Ltr></td>
               <td>{durationText(e, now)}</td>
               <td>{e.source}</td>
             </tr>
@@ -159,30 +133,33 @@ function EventsTable({ analysis: a, now, onSelect }) {
 }
 
 /**
- * פאנל "חקירת שטח" (ניתוח אזור, מדרגה א'): שתי לשוניות. הרחב ל-480px בלשונית "פעילויות בטווח" (טוקן --mt-panel-w-wide).
- * כל המצב (טווח, פעילות נבחרת, לשונית) חי ב-useAreaAnalysis, ולכן מעבר בין לשוניות שומר אותו.
+ * פאנל "חקירת שטח" (ניתוח אזור, שלב 11 מדרגה א'). אחרי סגירת פוליגון: עטיפה אחת `.area-layout` עם שלושה כרטיסים,
+ * חלון ראשי (כותרת, לשוניות, טווח, גרף), כרטיס רשימת פעילויות וכרטיס טבלה. הכול פר פעילות נבחרת, חוץ מהסיכום.
+ * כל המצב (טווח, פעילות נבחרת, לשונית, סוג גרף) חי ב-useAreaAnalysis. nowTabEnabled / rangeEditable: דגלים מ-area/flags.js, גם כ-props לבדיקות.
  */
-export default function AreaPanel({ analysis: a, polygon, committed, notice, unit, onClose, onClear, ts, dispatch, inputMode, setInputMode, onShow, hits, watch, onAddToList, onPickVessel, onSelectEvent }) {
+export default function AreaPanel({ analysis: a, polygon, committed, notice, unit, onClose, onClear, ts, dispatch, inputMode, setInputMode, onShow, hits, watch, onAddToList, onPickVessel, onSelectEvent, nowTabEnabled = nowTabOn(), rangeEditable = rangeEditableOn() }) {
   const [pop, setPop] = useState(false);
   const [now] = useState(() => Date.now());
   const tabs = useRef(null);
-  const wide = committed && a.tab === 'range';
+  const layout = committed && a.tab === 'range';
 
   const count = a.result?.counts[a.activity];
   const canExport = a.status === 'ready' && typeof count === 'number' && count > 0;
+  const blocked = a.status === 'error' || a.status === 'too-large'; // רק בחלון הראשי, במקום הגרף: בלי כרטיסי רשימה וטבלה
 
+  const enabledTabs = TABS.filter((t) => t.id !== 'now' || nowTabEnabled);
   const tabKey = (e) => {
-    const i = TABS.findIndex((t) => t.id === a.tab);
-    const next = e.key === 'ArrowLeft' ? i + 1 : e.key === 'ArrowRight' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : null;
+    const i = enabledTabs.findIndex((t) => t.id === a.tab);
+    const next = e.key === 'ArrowLeft' ? i + 1 : e.key === 'ArrowRight' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? enabledTabs.length - 1 : null;
     if (next === null) return;
     e.preventDefault();
-    const t = TABS[(next + TABS.length) % TABS.length];
+    const t = enabledTabs[(next + enabledTabs.length) % enabledTabs.length];
     a.setTab(t.id);
     tabs.current?.querySelector(`#area-tab-${t.id}`)?.focus();
   };
 
   // שלב 5ה: בזמן שרטוט (פוליגון לא סגור) הפאנל כולל כותרת, בורר אופן קלט, ובדקירה שורת הנחיה אחת בתוך החלון (לפי מספר הנקודות)
-  // ורמז מקלדת נפרד מנקודה אחת; בהזנה ידנית בלי ההנחיה (הרשימה ו"הצגה על המפה"). אחרי סגירה אין בורר, ואין עריכת נקודות: מתקנים עם "נקה".
+  // ורמז מקלדת נפרד מנקודה אחת; בהזנה ידנית בלי ההנחיה (הרשימה ו"הצגה על המפה"). אחרי סגירה אין בורר, ואין עריכת נקודות: "בחר שטח מחדש".
   const pointCount = pointsOf(ts).length;
   let body;
   if (!committed) {
@@ -199,24 +176,33 @@ export default function AreaPanel({ analysis: a, polygon, committed, notice, uni
       </>
     );
   } else {
+    const rangeBtn = (
+      <button type="button" className="mt-datebtn" disabled={!rangeEditable} aria-haspopup={rangeEditable ? 'dialog' : undefined} aria-expanded={rangeEditable ? pop : undefined}
+        onMouseDown={(e) => e.stopPropagation()} onClick={() => setPop((v) => !v)}
+        aria-label={`טווח תאריכים לניתוח: ${fmtFull(a.range.from)} עד ${fmtFull(a.range.to)}`}>
+        <Calendar size={16} aria-hidden="true" />
+        <Num>{fmtFull(a.range.from)} – {fmtFull(a.range.to)}</Num>
+        <span className="mt-note">{spanLabel((a.range.to - a.range.from) / 3600e3)}</span>
+      </button>
+    );
     body = (
       <>
         <div className="ui-tablist area-tabs" role="tablist" aria-label="תצוגות חקירת שטח" ref={tabs} onKeyDown={tabKey}>
-          {TABS.map((t) => (
-            <button key={t.id} id={`area-tab-${t.id}`} role="tab" type="button" aria-selected={a.tab === t.id} aria-controls="area-tabpanel" tabIndex={a.tab === t.id ? 0 : -1} onClick={() => a.setTab(t.id)}>{t.label}</button>
-          ))}
+          {TABS.map((t) => {
+            const off = t.id === 'now' && !nowTabEnabled;
+            const btn = (
+              <button key={t.id} id={`area-tab-${t.id}`} role="tab" type="button" aria-selected={a.tab === t.id} aria-controls="area-tabpanel" disabled={off} aria-disabled={off || undefined}
+                tabIndex={a.tab === t.id ? 0 : -1} onClick={() => a.setTab(t.id)}>{t.label}</button>
+            );
+            return off ? <Tooltip key={t.id} text="בקרוב" delay={TIP_DELAY}>{btn}</Tooltip> : btn;
+          })}
         </div>
         <div id="area-tabpanel" role="tabpanel" aria-labelledby={`area-tab-${a.tab}`} className="area-tabpanel">
           {a.tab === 'now' ? <TerrainList hits={hits} onPickVessel={onPickVessel} /> : (
             <>
               <div className="area-range">
-                <button type="button" className="mt-datebtn" aria-haspopup="dialog" aria-expanded={pop} onMouseDown={(e) => e.stopPropagation()} onClick={() => setPop((v) => !v)}
-                  aria-label={`טווח תאריכים לניתוח: ${fmtFull(a.range.from)} עד ${fmtFull(a.range.to)}`}>
-                  <Calendar size={16} aria-hidden="true" />
-                  <Num>{fmtFull(a.range.from)} – {fmtFull(a.range.to)}</Num>
-                  <span className="mt-note">{spanLabel((a.range.to - a.range.from) / 3600e3)}</span>
-                </button>
-                {pop && (
+                {rangeEditable ? rangeBtn : <Tooltip text="בחירת טווח תהיה זמינה בהמשך" delay={TIP_DELAY}>{rangeBtn}</Tooltip>}
+                {rangeEditable && pop && (
                   <RangePopover className="area-rangepop" range={{ from: a.range.from, to: a.range.to, preset: null }} presets={AREA_PRESETS} maxDays={MAX_RANGE_DAYS} title="טווח תאריכים לניתוח אזור"
                     onApply={(r) => { a.applyRange(r); setPop(false); }} onCancel={() => setPop(false)} />
                 )}
@@ -228,27 +214,7 @@ export default function AreaPanel({ analysis: a, polygon, committed, notice, uni
                 <EmptyState title="השטח גדול מדי לניתוח">
                   <span>השטח המרבי לניתוח הוא <Num>{formatArea(a.maxAreaKm2 * 1e6, unit).value} {formatArea(a.maxAreaKm2 * 1e6, unit).unit}</Num>. הקטן את הפוליגון: גרור קודקודים פנימה.</span>
                 </EmptyState>
-              ) : (
-                <>
-                  <Legend analysis={a} />
-                  <Totals analysis={a} />
-                  <div role="status" aria-live="polite" className="area-status">
-                    {a.status === 'loading' ? (
-                      <div className="area-loading"><SectionHeader analysis={a} /><TableSkeleton rows={5} cols={4} /></div>
-                    ) : a.status === 'ready' && count === 'not-covered' ? (
-                      <EmptyState title="לא נבדק">
-                        <span>{a.result.coverage[a.activity]?.source ?? 'המקור'} לא מכסה את השטח או את הטווח שנבחרו, ולכן אין תוצאה. זה לא אומר שאין אירועים.</span>
-                      </EmptyState>
-                    ) : a.status === 'ready' && count === 0 ? (
-                      <EmptyState title="אין אירועים בשטח ובטווח">
-                        <span>{activityById(a.activity)?.label}: לא נמצאו אירועים. נסה להרחיב את הטווח או את השטח.</span>
-                      </EmptyState>
-                    ) : a.status === 'ready' ? (
-                      <EventsTable analysis={a} now={now} onSelect={onSelectEvent} />
-                    ) : null}
-                  </div>
-                </>
-              )}
+              ) : <AreaChart analysis={a} now={now} />}
             </>
           )}
         </div>
@@ -256,23 +222,60 @@ export default function AreaPanel({ analysis: a, polygon, committed, notice, uni
     );
   }
 
-  // שלב 5ג: בלי "העתק". מצב ריק (אין נקודות): בלי שורת פעולות בכלל. אחרי שיש שרטוט: "ייצוא CSV" (מושבת כשהספירה 0 או "לא נבדק") ו"נקה"
-  const clearLink = <Button variant="text" size="sm" className="mt-clear-link" onClick={onClear}>נקה</Button>;
-  const footer = !committed ? null : a.tab === 'now' ? (
+  // "נקה" עבר לכותרת כ"בחר שטח מחדש" (מוצג רק אחרי סגירת פוליגון), ו"ייצוא CSV" עבר לכותרת כרטיס הטבלה. נשאר רק פוטר "כלים בשטח" (מנוטרלת בדגל)
+  const footer = committed && a.tab === 'now' ? <TerrainControls hits={hits} watch={watch} onAddToList={onAddToList} /> : null;
+  const actions = (
     <>
-      <TerrainControls hits={hits} watch={watch} onAddToList={onAddToList} />
-      <div className="mt-actions">{clearLink}</div>
+      {committed && (
+        <>
+          <span className="area-reset"><Tooltip text="מנקה את השטח שנבחר וחוזר לסימון שטח" delay={TIP_DELAY}>
+            <Button variant="text" size="sm" icon={<RotateCcw size={16} aria-hidden="true" />} onClick={onClear}>בחר שטח מחדש</Button>
+          </Tooltip></span>
+          <span className="area-head-sep" aria-hidden="true" />
+        </>
+      )}
+      <Button variant="icon" size="sm" aria-label="סגירת הכלי" onClick={onClose} icon={<X size={16} aria-hidden="true" />} />
     </>
-  ) : (
-    <div className="mt-actions">
-      <Button size="sm" disabled={!canExport} onClick={() => downloadCsv(buildAreaCsv({ polygon, range: a.range, activity: a.activity, events: a.list }), 'area-activities.csv')}>ייצוא CSV</Button>
-      {clearLink}
-    </div>
   );
-
-  return (
-    <Panel id="mt-panel" title="חקירת שטח" className={`mt-panel area-panel${wide ? ' wide' : ''}`} actions={<Button variant="icon" size="sm" aria-label="סגירת הכלי" onClick={onClose} icon={<X size={16} aria-hidden="true" />} />} footer={footer}>
+  const main = (
+    <Panel id="mt-panel" title="חקירת שטח" className={`mt-panel area-panel${layout ? ' wide' : ''}`} actions={actions} footer={footer}>
       {body}
     </Panel>
+  );
+  if (!layout) return main;
+
+  return (
+    <div className={`area-layout${blocked ? ' solo' : ''}`}>
+      {main}
+      {!blocked && (
+        <>
+          <Panel id="area-list" title="פעילויות" flush className="area-box area-list-box">
+            <Legend analysis={a} />
+            <Totals analysis={a} />
+          </Panel>
+          <Panel id="area-table" title="טבלת פעילות" flush className="area-box area-table-box"
+            actions={(
+              <Button size="sm" icon={<Download size={16} aria-hidden="true" />} disabled={!canExport}
+                onClick={() => downloadCsv(buildAreaCsv({ polygon, range: a.range, activity: a.activity, events: a.list }), 'area-activities.csv')}>ייצוא CSV</Button>
+            )}>
+            <div role="status" aria-live="polite" className="area-status">
+              {a.status === 'loading' ? (
+                <div className="area-loading"><TableSkeleton rows={5} cols={5} /></div>
+              ) : a.status === 'ready' && count === 'not-covered' ? (
+                <EmptyState title="לא נבדק">
+                  <span>{a.result.coverage[a.activity]?.source ?? 'המקור'} לא מכסה את השטח או את הטווח שנבחרו, ולכן אין תוצאה. זה לא אומר שאין אירועים.</span>
+                </EmptyState>
+              ) : a.status === 'ready' && count === 0 ? (
+                <EmptyState title="אין אירועים בשטח ובטווח">
+                  <span>{activityById(a.activity)?.label}: לא נמצאו אירועים. נסה להרחיב את הטווח או את השטח.</span>
+                </EmptyState>
+              ) : a.status === 'ready' ? (
+                <EventsTable analysis={a} now={now} onSelect={onSelectEvent} />
+              ) : null}
+            </div>
+          </Panel>
+        </>
+      )}
+    </div>
   );
 }

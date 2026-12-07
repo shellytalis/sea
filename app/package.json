@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "contrast": "node scripts/contrast.mjs",
-    "test": "node --test src/map/geodesy.test.js src/map/route.test.js src/map/elevation.test.js src/map/range.test.js src/snapshot/snapshot.test.js src/area/geo.test.js src/area/area.test.js src/area/input.test.js src/state/vesselColors.test.js src/map/toolOverflow.test.js src/nav/railLayout.test.js src/ui/advancedSearch.test.js src/data/companyQuery.test.js",
+    "test": "node --test src/map/geodesy.test.js src/map/route.test.js src/map/elevation.test.js src/map/range.test.js src/snapshot/snapshot.test.js src/area/geo.test.js src/area/area.test.js src/area/charts.test.js src/area/input.test.js src/state/vesselColors.test.js src/map/toolOverflow.test.js src/nav/railLayout.test.js src/ui/advancedSearch.test.js src/data/companyQuery.test.js",
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",

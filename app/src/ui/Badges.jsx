@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { SEVERITY_LABEL } from './severity';
 
 const COLOR = {
@@ -31,13 +31,17 @@ export function SeverityBadge({ severity, label, className = '' }) {
 }
 
 /** side: הטולטיפ מופיע בצד העוגן (לסרגל ניווט צר) במקום מתחתיו */
-export function Tooltip({ text, children, focusable, side }) {
+export function Tooltip({ text, children, focusable, side, delay = 0 }) {
   const id = useId();
   const [on, setOn] = useState(false);
+  const timer = useRef(null);
+  const show = () => { clearTimeout(timer.current); if (delay) timer.current = setTimeout(() => setOn(true), delay); else setOn(true); };
+  const hide = () => { clearTimeout(timer.current); setOn(false); };
+  useEffect(() => () => clearTimeout(timer.current), []);
   return (
     <span className="ui-tip" tabIndex={focusable ? 0 : undefined} aria-describedby={on ? id : undefined}
-      onMouseEnter={() => setOn(true)} onMouseLeave={() => setOn(false)}
-      onFocus={() => setOn(true)} onBlur={() => setOn(false)}
+      onMouseEnter={show} onMouseLeave={hide}
+      onFocus={() => setOn(true)} onBlur={hide}
       onKeyDown={(e) => { if (e.key === 'Escape') setOn(false); }}>
       {children}
       {on && <span role="tooltip" id={id} className={`ui-tooltip${side ? ' side' : ''}`}>{text}</span>}

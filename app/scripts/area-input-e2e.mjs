@@ -169,11 +169,14 @@ for (const w of widths) {
   assert.equal(await page.$('.area-points'), null);
   assert.equal(await page.$('.area-hint'), null);
   assert.ok(!(await page.$eval('.area-panel', (e) => e.textContent)).includes('עריכת נקודות'));
-  const foot = await page.$eval('.area-panel .panel-foot', (e) => [...e.querySelectorAll('button')].map((b) => b.textContent.trim()));
-  assert.deepEqual(foot, ['ייצוא CSV', 'נקה'], `[${w}] שורת פעולות אחרי סגירה`);
+  // שלב 11: "נקה" הפך ל"בחר שטח מחדש" בכותרת, "ייצוא CSV" עבר לכותרת כרטיס הטבלה, ואין פוטר
+  const head = await page.$eval('.area-panel .panel-head', (e) => [...e.querySelectorAll('button')].map((b) => b.textContent.trim() || b.getAttribute('aria-label')));
+  assert.deepEqual(head, ['בחר שטח מחדש', 'סגירת הכלי'], `[${w}] כפתורי הכותרת אחרי סגירה`);
+  assert.equal(await page.$('.area-panel .panel-foot'), null, `[${w}] פוטר אחרי סגירה`);
+  assert.ok((await page.$eval('.area-table-box .panel-head', (e) => e.textContent)).includes('ייצוא CSV'), `[${w}] ייצוא CSV בכותרת הטבלה`);
   await shot('07-closed-no-selector');
   // תיקון נעשה ב"נקה" והזנה מחדש: הרשימה מתרוקנת ואפשר לשרטט שוב
-  await page.evaluate(() => [...document.querySelectorAll('.area-panel .mt-clear-link')][0].click()); await sleep(300);
+  await page.evaluate(() => [...document.querySelectorAll('.area-panel .panel-head button')].find((b) => b.textContent.includes('בחר שטח מחדש')).click()); await sleep(300);
   assert.ok(await page.$('.area-modeseg'), `[${w}] הבורר לא חזר אחרי נקה`);
   assert.equal((await rows()).filter((x) => x[0]).length, 0, `[${w}] הרשימה לא התרוקנה`);
   // ===== 7. פוליגון חוצה, מעל 50 נקודות =====

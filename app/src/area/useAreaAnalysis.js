@@ -18,6 +18,7 @@ export function useAreaAnalysis({ polygon, polygonKey, rev }) {
   const [picked, setPicked] = useState(false);
   const [selId, setSelId] = useState(null);
   const [tab, setTab] = useState('range');
+  const [chartBy, setChartBy] = useState('time'); // סוג הגרף: נשמר בין החלפות פעילות, ומתאפס לזמן בשרטוט חדש
   const [attempt, setAttempt] = useState(0);
   const poly = useRef(polygon);
   poly.current = polygon;
@@ -32,6 +33,7 @@ export function useAreaAnalysis({ polygon, polygonKey, rev }) {
     setSelId(null);
     setResult(null);
     setTab('range');
+    setChartBy('time');
     setStatus(polygonKey ? 'loading' : 'idle');
   }, [polygonKey]);
 
@@ -64,5 +66,5 @@ export function useAreaAnalysis({ polygon, polygonKey, rev }) {
   const list = useMemo(() => (result && activity ? result.events[activity] ?? [] : []), [result, activity]);
   const shown = useMemo(() => limitEvents(list, pointCap()), [list]);
 
-  return { maxAreaKm2: MAX_AREA_KM2, range, rangeError, applyRange, status, result, activity, pickActivity, retry, selId, setSelId, tab, setTab, list, shown };
+  return { maxAreaKm2: MAX_AREA_KM2, range, rangeError, applyRange, status, result, activity, pickActivity, retry, selId, setSelId, tab, setTab, chartBy, setChartBy, list, shown };
 }

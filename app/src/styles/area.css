@@ -2,20 +2,74 @@
    פאנל בשתי לשוניות, מקרא פעילויות (בחירה יחידה), טבלה, נקודות וקבוצות במפה וכרטיס אירוע צף.
    לכל פעילות צבע משלה (--area-*), ונקודות הפעילות הנבחרת בצבעה; בלי צבעי חומרה וצורותיה (BR-06). */
 
-/* רוחב: 320px רגיל, 480px בלשונית "פעילויות בטווח" (הצעה). לא יותר ממה שהמפה מאפשרת */
-.area-panel.wide { width: min(var(--mt-panel-w-wide), calc(100cqw - 56px - var(--space-5) - var(--space-4))); }
-.area-panel .area-tabs { flex: none; margin: 0 calc(-1 * var(--space-4)); }
-.area-tabpanel { display: grid; gap: var(--space-3); min-width: 0; }
-/* כותרת: שם וכפתורים בשורה אחת, ושטח והיקף בשורה משלהם (ב-320px אין להם מקום ליד בקרת היחידות) */
-.area-panel .panel-head { height: auto; min-height: var(--space-7); padding-block: var(--space-2); }
-.area-panel .panel-head .panel-meta { grid-column: 1 / -1; grid-row: 2; }
-.area-panel .panel-head .panel-actions { grid-row: 1; }
+/* ===== שלב 11: פריסה בשלושה כרטיסים (מדרגה א') =====
+   .area-layout: grid. עמודות: החלון הראשי (--mt-panel-w-wide) והרשימה (--area-list-w); הטבלה מתפרסת על שתיהן.
+   בעברית (RTL): החלון הראשי בצד ימין, הרשימה משמאלו, הטבלה מתחתיהם. בשרטוט (פוליגון לא סגור): פאנל יחיד 320px, בלי שינוי. */
+.area-layout { --area-gap: var(--space-2); pointer-events: none; display: grid; grid-template-columns: var(--mt-panel-w-wide) var(--area-list-w); grid-template-rows: auto minmax(0, 1fr); gap: var(--area-gap); align-items: stretch;
+  width: min(calc(var(--mt-panel-w-wide) + var(--area-gap) + var(--area-list-w)), calc(100cqw - 56px - var(--space-5) - var(--space-4))); max-height: 100%; min-height: 0; }
+.area-layout > * { pointer-events: auto; min-height: 0; }
+.map-col .area-layout .mt-panel.area-panel { width: auto; max-width: none; max-height: none; } /* גובר על max-width של .map-col:has(.mt-barwrap) .mt-panel */
+.area-layout.solo { grid-template-columns: minmax(0, var(--mt-panel-w-wide)); grid-template-rows: auto; width: min(var(--mt-panel-w-wide), calc(100cqw - 56px - var(--space-5) - var(--space-4))); }
+.area-box { display: flex; flex-direction: column; overflow: hidden; box-shadow: var(--shadow-pop); }
+.area-box .panel-head { flex: none; }
+.area-box .panel-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.area-table-box .panel-body { display: block; }
+.area-list-box { grid-column: 2; grid-row: 1; }
+.area-table-box { grid-column: 1 / -1; grid-row: 2; }
+/* קונטיינר צר (המפה פחות מ-800px: 480 + 208 + 8 + 56 + 24 + 16 לא נכנסים): כרטיסים אחד מתחת לשני ברוחב מלא (חלון, רשימה, טבלה), וגלילה לכל העטיפה */
+@container mapcol (max-width: 800px) {
+  .area-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; width: min(var(--mt-panel-w-wide), calc(100cqw - 56px - var(--space-5) - var(--space-4))); overflow-y: auto; scrollbar-width: thin; }
+  .area-list-box, .area-table-box { grid-column: 1; grid-row: auto; }
+  .area-table-box { flex: none; }
+}
 
-/* טווח תאריכים: הכפתור והבורר (אותו RangePopover של סרגל כלי השיט) בתוך הפאנל, לא כ-popover צף */
+.area-panel .area-tabs { flex: none; margin: 0 calc(-1 * var(--space-4)); }
+.area-tabs .ui-tip { flex: 1; display: flex; border-radius: 0; }
+.area-tabs [role=tab] { flex: 1; justify-content: center; }
+.area-tabs [role=tab]:disabled { color: var(--text-tertiary); background: none; border-color: transparent; border-bottom-color: transparent; cursor: not-allowed; pointer-events: none; }
+.area-tabpanel { display: grid; gap: var(--space-3); min-width: 0; }
+/* כותרת: שם, ובקצה "בחר שטח מחדש", מפריד דק ו-✕ (בשרטוט: רק ✕) */
+.mt-panel.area-panel .panel-head { display: flex; align-items: center; gap: var(--space-2); height: var(--space-7); min-height: 0; padding-block: 0; }
+.mt-panel.area-panel .panel-head .panel-actions { margin-inline-start: auto; }
+.area-head-sep { flex: none; width: 1px; height: var(--space-4); background: var(--border-strong); }
+.area-reset .ui-tip { display: inline-flex; }
+.area-reset .ui-tooltip { inset-inline: auto; inset-inline-end: 0; margin: 0; } /* מעוגן לקצה הכפתור ונפרש פנימה: לא נחתך בקצה הפאנל */
+
+/* טווח תאריכים: שדה אחד ברוחב מלא (מנוטרל בדגל RANGE_EDITABLE). הכפתור והבורר (אותו RangePopover של סרגל כלי השיט) בתוך הפאנל */
 .area-range { display: grid; gap: var(--space-2); }
+.area-range .ui-tip { display: flex; width: 100%; }
 .area-range .mt-datebtn { width: 100%; justify-content: flex-start; }
 .area-range .mt-datebtn .mt-note { margin-inline-start: auto; }
+.area-range .mt-datebtn:disabled { background: var(--surface); border-color: var(--border); color: var(--text-tertiary); cursor: not-allowed; pointer-events: none; }
+.area-range .mt-datebtn:disabled .mt-note, .area-range .mt-datebtn:disabled svg { color: var(--text-tertiary); }
 .mt-vpop.area-rangepop { position: static; inset: auto; width: auto; box-shadow: none; border-color: var(--border); }
+
+/* גרף: מסגרת בתוך החלון הראשי. שורה עליונה "הצג לפי" + תפריט, ומתחתיה אזור בגובה קבוע --area-chart-h (SVG באחוזים, בלי פיקסלים קשיחים) */
+.area-chart { display: grid; gap: var(--space-2); padding: var(--space-2) var(--space-3) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); min-width: 0; }
+.area-chart-top { display: flex; align-items: center; gap: var(--space-2); }
+.area-chart-label { white-space: nowrap; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text-secondary); }
+.area-chart-by { position: relative; display: inline-flex; }
+.area-chart-by select { appearance: none; min-width: calc(var(--space-7) * 3); padding-inline: var(--space-2) var(--space-6); cursor: pointer; }
+.area-chart-by select:disabled { cursor: not-allowed; }
+.area-chart-by svg { position: absolute; inset-inline-end: var(--space-2); top: var(--space-2); pointer-events: none; color: var(--text-secondary); }
+.area-chart-body { position: relative; height: var(--area-chart-h); min-width: 0; }
+.area-chart-body > .area-act-skel { display: block; width: 100%; height: 100%; }
+.area-chart-empty { margin: 0; height: 100%; display: grid; place-items: center; font-size: var(--fs-sm); color: var(--text-secondary); }
+.area-chart-svg { position: absolute; inset: 0; width: 100%; height: 100%; direction: ltr; overflow: visible; }
+.area-chart-bar { fill: var(--chart-bar); }
+.area-chart-bar.h { height: var(--space-3); }
+.area-chart-base { stroke: var(--border-strong); stroke-width: 1; }
+.area-chart-val { fill: var(--text-primary); font-size: var(--fs-xs); line-height: var(--lh-xs); font-weight: 600; font-family: var(--font); font-variant-numeric: tabular-nums; }
+.area-chart-axis { fill: var(--text-secondary); font-size: var(--fs-xs); line-height: var(--lh-xs); font-family: var(--font); font-variant-numeric: tabular-nums; }
+.area-chart-hits { position: absolute; inset: 0; display: grid; direction: ltr; }
+.area-chart-hits.vertical { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+.area-chart-hits.horizontal { grid-template-rows: repeat(var(--n), minmax(0, 1fr)); }
+.area-chart-hits .ui-tip { display: block; border-radius: 0; }
+.area-chart-hit { display: block; width: 100%; height: 100%; }
+.area-chart-hits.vertical .ui-tooltip { inset-block-start: 0; }
+.area-chart-hits.vertical .ui-tip:first-child .ui-tooltip { inset-inline: 0 auto; margin: 0; }
+.area-chart-hits.vertical .ui-tip:last-child .ui-tooltip { inset-inline: auto 0; margin: 0; }
+.area-chart-hits.horizontal .ui-tooltip { inset-block-start: auto; inset-block-end: 100%; }
 
 /* מקרא: radiogroup, שורה = סמל + שם + ספירה */
 .area-legend { display: grid; border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
@@ -25,7 +79,7 @@
 .area-act.on { background: var(--surface-raised); color: var(--text-primary); border-inline-start-color: var(--accent); }
 .area-act:focus-visible { outline-offset: -2px; }
 .area-act svg { flex: none; }
-.area-act-name { flex: 1; min-width: 0; }
+.area-act-name { flex: 1; min-width: 0; line-height: var(--lh-sm); } /* שם ארוך נפרס לשתי שורות בתוך 44px, בלי חיתוך */
 .area-act-count { color: var(--text-primary); font-weight: 600; }
 .area-act-count.unchecked { color: var(--text-secondary); font-weight: 400; font-size: var(--fs-sm); }
 .area-act-skel { width: var(--space-6); height: var(--space-3); border-radius: var(--radius-md); background: linear-gradient(90deg, var(--surface-raised), var(--border), var(--surface-raised)); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
@@ -35,26 +89,21 @@
 .area-status .ui-state { padding: var(--space-3) 0; }
 .area-loading { display: grid; gap: var(--space-2); }
 .area-loading .ui-skeleton { border: 0; padding: 0; }
-.area-results { display: grid; gap: var(--space-2); min-width: 0; }
+.area-results { display: grid; min-width: 0; }
+.area-limit { margin: 0; padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--border-subtle); }
 .area-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
-.area-table thead th { position: sticky; top: calc(var(--row-h) - var(--space-4)); z-index: 1; background: var(--surface); box-shadow: 0 1px 0 var(--border); }
-.area-table th { height: var(--space-5); padding: 0 var(--space-1); text-align: start; font-size: var(--fs-xs); font-weight: 600; color: var(--text-secondary); white-space: nowrap; }
+.area-table thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); box-shadow: 0 1px 0 var(--border); }
+.area-table th { height: var(--space-5); padding: 0 var(--space-2); text-align: start; font-size: var(--fs-xs); font-weight: 600; color: var(--text-secondary); white-space: nowrap; }
 .area-table th button { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0; background: none; border: 0; color: inherit; font: inherit; }
 .area-table th button:hover { color: var(--text-primary); }
-.area-table td { height: var(--control-h); padding: var(--space-1); border-top: 1px solid var(--border-subtle); vertical-align: middle; color: var(--text-primary); }
+.area-table td { height: var(--control-h); padding: var(--space-1) var(--space-2); border-top: 1px solid var(--border-subtle); vertical-align: middle; color: var(--text-primary); }
 .area-table td:first-child { border-inline-start: 2px solid transparent; white-space: nowrap; }
+.area-table .area-loc { white-space: nowrap; font-family: var(--mono); font-size: var(--fs-xs); }
 .area-row { cursor: pointer; }
 .area-row:hover, .area-row.sel { background: var(--surface-raised); }
 .area-row.sel td:first-child { border-inline-start-color: var(--accent); }
 .area-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .area-row .cell-name { font-weight: 600; } /* מפגש STS: שני הכלים באותו משקל וצבע, ב- ↔ ; השורה נשברת אם צריך */
-/* כותרת מקטע דביקה: הפעילות והטווח של הטבלה גלויים גם כשהמקרא יצא מהמסך בגלילה (גוף הפאנל הוא אזור הגלילה היחיד) */
-.area-section-head { position: sticky; top: calc(-1 * var(--space-4)); /* גוף הפאנל מרופד 16px: ההיצמדות היא לקצה העליון שלו */ z-index: 2; display: flex; align-items: center; gap: var(--space-2); width: calc(100% + 2 * var(--space-4)); height: var(--row-h); margin-inline: calc(-1 * var(--space-4)); padding-inline: var(--space-4); background: var(--surface); border: 0; border-bottom: 1px solid var(--border); color: var(--text-primary); font-size: var(--fs-md); text-align: start; cursor: pointer; }
-.area-section-head:hover { background: var(--surface-raised); }
-.area-section-head:focus-visible { outline-offset: -2px; }
-.area-section-head svg { flex: none; color: var(--text-secondary); }
-.area-section-name { font-weight: 600; }
-.area-section-meta { margin-inline-start: auto; color: var(--text-secondary); font-size: var(--fs-sm); white-space: nowrap; }
 
 /* נקודות וקבוצות על המפה: סמנים (MapLibre מציב אותם; בלי transform ובלי position משלנו) */
 .map-event { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: var(--act); color: var(--map-halo); box-shadow: 0 0 0 1.5px var(--map-halo); cursor: pointer; }
@@ -77,18 +126,18 @@
 .area-card-row dt { color: var(--text-secondary); }
 .area-card-row dd { margin: 0; min-width: 0; color: var(--text-primary); overflow-wrap: anywhere; }
 
-/* 1366x768: אחרי סגירת פוליגון רואים בלי גלילה את הטווח, את שש שורות המקרא (44px) ואת כותרת הטבלה עם השורה הראשונה.
-   בלשונית הרחבה: שטח והיקף באותה שורה כמו השם (חוסך שורה), מרווחים קטנים יותר, ובלי סט כלי שיט (שאין סרגל תחתון) הפאנל יורד עד 16px מתחתית המפה */
-.area-panel.wide .panel-head { display: flex; align-items: center; gap: var(--space-2); height: var(--space-7); min-height: 0; padding-block: 0; }
-.area-panel.wide .panel-head .panel-sep { display: inline; }
-.area-panel.wide .panel-head .panel-meta { grid-column: auto; grid-row: auto; white-space: nowrap; }
-.area-panel.wide .panel-head .panel-actions { margin-inline-start: auto; }
+/* 1366x768: אחרי סגירת פוליגון רואים בלי גלילה את הכותרת, הלשוניות, הטווח, הגרף, הרשימה עם הסיכום וכותרת הטבלה עם שורות.
+   בלי סט כלי שיט (שאין סרגל תחתון) העטיפה יורדת עד 16px מתחתית המפה */
 .area-panel.wide .area-tabs { margin-bottom: calc(-1 * var(--space-2)); }
 .area-panel.wide .area-tabpanel { gap: var(--space-2); }
-.mt-stack:not(.with-vbar):has(.area-panel.wide) { inset-block-end: var(--space-4); }
+.mt-stack:not(.with-vbar):has(.area-layout) { inset-block-end: var(--space-4); }
 
 /* סיכום מתחת למקרא: סך הפעילויות וכלי שיט ייחודיים */
-.area-totals { margin: 0; min-height: var(--lh-sm); font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text-secondary); }
+.area-totals { margin: 0; padding: var(--space-2) var(--space-4); border-top: 1px solid var(--border-strong); font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text-secondary); }
+.area-list-box .area-legend { flex: 1; border: 0; border-radius: 0; align-content: start; }
+.area-table-box .panel-body { max-height: var(--area-table-max-h); overflow: auto; scrollbar-width: thin; }
+.area-table-box .area-status .ui-state { padding: var(--space-4); }
+.area-table-box .area-loading { padding: var(--space-3) var(--space-4); }
 .area-totals .num { color: var(--text-primary); font-weight: 600; }
 .area-totals-note { color: var(--text-tertiary); }
 

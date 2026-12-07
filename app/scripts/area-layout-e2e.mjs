@@ -86,7 +86,7 @@ for (const theme of ['dark', 'light']) {
   ok(!geo.bodyScroll, `${tag} אין גלילה בחלון הראשי`);
   const txt = await page.evaluate(() => ({ title: document.querySelector('.area-panel h2').textContent, tabs: [...document.querySelectorAll('.area-tabs [role=tab]')].map((t) => [t.textContent, t.disabled]), list: document.querySelector('.area-list-box h2').textContent, tableTitle: document.querySelector('.area-table-box h2').textContent, ths: [...document.querySelectorAll('.area-table th')].map((t) => t.textContent.trim()), sticky: getComputedStyle(document.querySelector('.area-table th')).position, by: document.querySelector('.area-chart-label').textContent, nowrap: getComputedStyle(document.querySelector('.area-chart-label')).whiteSpace, reset: [...document.querySelectorAll('.area-panel .panel-head button')].map((b) => b.textContent.trim() || b.getAttribute('aria-label')), sep: !!document.querySelector('.area-head-sep'), chartH: Math.round(document.querySelector('.area-chart-body').getBoundingClientRect().height), range: document.querySelector('.area-range .mt-datebtn').disabled, noFoot: !document.querySelector('.area-panel .panel-foot'), noSection: !document.querySelector('.area-section-head'), totals: document.querySelector('.area-totals').textContent }));
   console.log(tag, JSON.stringify(txt));
-  ok(txt.title === 'חקירת שטח' && txt.list === 'פעילויות' && txt.tableTitle === 'טבלת פעילות', `${tag} כותרות הכרטיסים`);
+  ok(txt.title === 'חקירת שטח' && txt.list === 'פעילויות' && txt.tableTitle.startsWith('טבלת פעילות'), `${tag} כותרות הכרטיסים`);
   ok(JSON.stringify(txt.tabs) === JSON.stringify([['פעילות בשטח', false], ['כלים בשטח', true]]), `${tag} לשוניות: "כלים בשטח" מנוטרלת`);
   ok(JSON.stringify(txt.ths) === JSON.stringify(['התחלה', 'כלי', 'מיקום', 'משך', 'מקור']) && txt.sticky === 'sticky', `${tag} עמודות הטבלה וכותרות דביקות`);
   ok(txt.by === 'הצג לפי' && txt.nowrap === 'nowrap', `${tag} "הצג לפי" בשורה אחת`);
@@ -210,7 +210,7 @@ for (const theme of ['dark', 'light']) {
   await shot('state-error');
 
   // קונטיינר צר: כרטיסים אחד מתחת לשני
-  await page.setViewport({ width: 900, height: Hh });
+  await page.setViewport({ width: 840, height: Hh });
   await load(); await openTool(); await draw(AREAS.dense); await ready(); await sleep(300);
   const narrow = await page.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); const m = r('.area-panel'); const l = r('.area-list-box'); const t = r('.area-table-box'); return { w: [m.width, l.width, t.width].map(Math.round), order: m.top < l.top && l.top < t.top, left: [m.left, l.left, t.left].map(Math.round), mapW: Math.round(document.querySelector('.map-col').getBoundingClientRect().width) }; });
   console.log(tag, 'narrow', JSON.stringify(narrow));

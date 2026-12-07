@@ -10,7 +10,7 @@ import { buildAreaCsv, downloadCsv } from '../../area/csv';
 import { nowTabOn, rangeEditableOn } from '../../area/flags';
 import { eventDuration, orderVessels, summarizeResult } from '../../area/query';
 import { MAX_RANGE_DAYS } from '../../area/thresholds';
-import { fmtDay, fmtFull, fmtTime, spanLabel } from '../../map/range';
+import { fmtDay, fmtDayYear, fmtTime, spanLabel } from '../../map/range';
 import { formatArea, formatDuration } from '../../map/units';
 import { pointsOf } from '../../area/terrainRows';
 import { terrainHint, terrainKeyHint } from '../../area/hints';
@@ -71,13 +71,13 @@ function Legend({ analysis: a }) {
   );
 }
 
-/** שורת סיכום מתחת לרשימה: סך הפעילויות וכלי שיט ייחודיים בשטח ובטווח (פעילות "לא נבדק" לא נכללת). קבועה לכל הטווח ולא תלויה בבחירה */
+/** שורת סיכום מתחת לרשימה: סך הפעילויות וכלי שיט (כל כלי נספר פעם אחת) בשטח ובטווח (פעילות "לא נבדק" לא נכללת). קבועה לכל הטווח ולא תלויה בבחירה */
 function Totals({ analysis: a }) {
   const s = useMemo(() => (a.result ? summarizeResult(a.result) : null), [a.result]);
   if (a.status === 'loading' || !s) return <p className="area-totals" aria-hidden="true"><span className="area-act-skel" /></p>;
   return (
     <p className="area-totals">
-      סה״כ <Num>{s.activities.toLocaleString('en')}</Num> {s.activities === 1 ? 'פעילות' : 'פעילויות'} · <Num>{s.vessels.toLocaleString('en')}</Num> כלי שיט ייחודיים
+      סה״כ <Num>{s.activities.toLocaleString('en')}</Num> {s.activities === 1 ? 'פעילות' : 'פעילויות'} · <Num>{s.vessels.toLocaleString('en')}</Num> כלי שיט
     </p>
   );
 }
@@ -102,7 +102,7 @@ function EventsTable({ analysis: a, now, onSelect }) {
           מוצגים האירועים החדשים ביותר. כדי לראות את השאר, צמצם את השטח או את הטווח. ייצוא CSV כולל את כולם.
         </p>
       )}
-      <table className="area-table">
+      <table className="area-table" aria-label={`אירועי ${activityById(a.activity)?.label ?? ''}`}>
         <thead>
           <tr>
             {COLS.map((c) => (
@@ -145,6 +145,7 @@ export default function AreaPanel({ analysis: a, polygon, committed, notice, uni
 
   const count = a.result?.counts[a.activity];
   const canExport = a.status === 'ready' && typeof count === 'number' && count > 0;
+  const act = activityById(a.activity);
   const blocked = a.status === 'error' || a.status === 'too-large'; // רק בחלון הראשי, במקום הגרף: בלי כרטיסי רשימה וטבלה
 
   const enabledTabs = TABS.filter((t) => t.id !== 'now' || nowTabEnabled);
@@ -179,9 +180,9 @@ export default function AreaPanel({ analysis: a, polygon, committed, notice, uni
     const rangeBtn = (
       <button type="button" className="mt-datebtn" disabled={!rangeEditable} aria-haspopup={rangeEditable ? 'dialog' : undefined} aria-expanded={rangeEditable ? pop : undefined}
         onMouseDown={(e) => e.stopPropagation()} onClick={() => setPop((v) => !v)}
-        aria-label={`טווח תאריכים לניתוח: ${fmtFull(a.range.from)} עד ${fmtFull(a.range.to)}`}>
+        aria-label={`טווח תאריכים לניתוח: ${fmtDayYear(a.range.from)} עד ${fmtDayYear(a.range.to)}`}>
         <Calendar size={16} aria-hidden="true" />
-        <Num>{fmtFull(a.range.from)} – {fmtFull(a.range.to)}</Num>
+        <Num>{fmtDayYear(a.range.from)} – {fmtDayYear(a.range.to)}</Num>
         <span className="mt-note">{spanLabel((a.range.to - a.range.from) / 3600e3)}</span>
       </button>
     );
@@ -253,9 +254,9 @@ export default function AreaPanel({ analysis: a, polygon, committed, notice, uni
             <Legend analysis={a} />
             <Totals analysis={a} />
           </Panel>
-          <Panel id="area-table" title="טבלת פעילות" flush className="area-box area-table-box"
+          <Panel id="area-table" title={<>טבלת פעילות{act && <span className="area-table-act"><span aria-hidden="true">·</span><ActivityDot id={act.id} /><span className="area-table-act-name">{act.label}</span></span>}</>} flush className="area-box area-table-box"
             actions={(
-              <Button size="sm" icon={<Download size={16} aria-hidden="true" />} disabled={!canExport}
+              <Button size="sm" icon={<Download size={16} aria-hidden="true" />} disabled={!canExport} aria-label={act ? `ייצוא CSV: ${act.label}` : undefined}
                 onClick={() => downloadCsv(buildAreaCsv({ polygon, range: a.range, activity: a.activity, events: a.list }), 'area-activities.csv')}>ייצוא CSV</Button>
             )}>
             <div role="status" aria-live="polite" className="area-status">

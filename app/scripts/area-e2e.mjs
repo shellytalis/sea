@@ -119,7 +119,7 @@ for (const w of widths) {
   assert.equal(c['שיטוט'], '6');
   assert.equal(c['שינוי זהות'], '3');
   assert.equal(await checked(), 'מפגש ship-to-ship', `[${w}] ברירת מחדל`);
-  assert.match(await page.$eval('.area-totals', (e) => e.textContent), /סה״כ\s*70\s*פעילויות · \d+\s*כלי שיט ייחודיים/, `[${w}] שורת סיכום`);
+  assert.match(await page.$eval('.area-totals', (e) => e.textContent), /סה״כ\s*70\s*פעילויות · \d+\s*כלי שיט/, `[${w}] שורת סיכום`);
   // הוסרו: בקרת יחידות ושטח/היקף בכותרת, והערה על פעילויות שלא נבדקו בשורת הסיכום
   assert.equal(await page.$('.area-panel .mt-unit, .area-panel .panel-meta'), null, `[${w}] יחידות או שטח והיקף עדיין בכותרת`);
   assert.equal(await page.$('.area-totals-note'), null);

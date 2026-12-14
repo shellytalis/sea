@@ -103,7 +103,7 @@ export function EntityPage({ header, summary, sections, resetKey, children }) {
 /**
  * שם ומטא-דאטה בצד ההתחלה, והפעולות צמודות אליהם באותה שורה.
  * compactBadge: החיווי שנשאר ליד השם כשהכותרת מכווצת לשורה אחת (שם, חיווי, פעולות).
- * titleTags: תגים תמיד ליד השם (בחברה: פרופיל מהמודל); תג עם המחלקה entity-title-optional נעלם בכותרת המכווצת.
+ * titleTags: תגים תמיד ליד השם (בדף החברה אין: הכותרת היא השם בלבד); תג עם המחלקה entity-title-optional נעלם בכותרת המכווצת.
  */
 export function EntityHead({ back, title, titleTags, meta, badges, compactBadge, actions }) {
   return (

@@ -209,7 +209,7 @@ export default function DesignPage() {
 
         <section>
           <h2>תג פרופיל ואי-התאמה<SpecNote tag>הצעה</SpecNote></h2>
-          <p className="entity-note">ליד שם החברה: תג הפרופיל עם סימון "מודל" (ModelTag), ואם יש אי-התאמה לרישום, תג נוסף עם משולש וטקסט. בכותרת המכווצת (56px) נשאר רק תג הפרופיל. "לא הוערך" מוצג כעיגול מקווקו.</p>
+          <p className="entity-note">בדף החברה, בכרטיס "פרטי חברה" מתחת לכותרת (הכותרת היא שם החברה בלבד): תג הפרופיל עם סימון "מודל" (ModelTag), ואם יש אי-התאמה לרישום, תג נוסף עם משולש וטקסט. "לא הוערך" מוצג כעיגול מקווקו.</p>
           <div className="ds-row">
             <ProfileTag profile={c13.modelOutputs.profile} />
             <MismatchTag text={c13.modelOutputs.profile.mismatch} />

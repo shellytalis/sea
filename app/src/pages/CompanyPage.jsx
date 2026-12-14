@@ -6,10 +6,9 @@ import { getVessel } from '../data/vessels';
 import { RELATION_TYPES, historyOf, relationRank } from '../data/companies';
 import { MultiSelect } from '../ui/Fields';
 import { sortRows } from '../ui/Table';
-import { EntityHead, EntityPage, EntityStatus, FactGroup, Section, StaticTable, goSection } from '../ui/Entity';
+import { EntityHead, EntityPage, EntityStatus, FactGroup, Facts, Section, StaticTable, goSection } from '../ui/Entity';
 import { Tooltip } from '../ui/Badges';
 import Button from '../ui/Button';
-import Chip from '../ui/Chip';
 import { Ltr, Mono, Num } from '../ui/Ltr';
 import SpecNote from '../ui/SpecNote';
 import { EmptyState } from '../ui/States';
@@ -54,6 +53,20 @@ export default function CompanyPage() {
   if (status !== 'done') return <EntityStatus status={status} onRetry={reload} />;
 
   const src = c.stamp;
+  // כרטיס "פרטי חברה": שורה אחת. ערך חסר מוצג כ-"—" (Facts)
+  const profile = c.modelOutputs?.profile;
+  const details = [
+    ['מדינה', c.country],
+    ['עיר', c.city && <Ltr key="city">{c.city}</Ltr>],
+    ['גודל צי', c.fleetSize != null && <Num key="fleet">{c.fleetSize}</Num>],
+    ['פרופיל', profile && (
+      <span key="profile" className="company-profile">
+        <ProfileTag profile={profile} />
+        {profile.mismatch && <MismatchTag text={profile.mismatch} />}
+      </span>
+    )],
+    ['עדכון אחרון', c.updated && <Num key="updated">{c.updated}</Num>],
+  ].map(([k, v]) => [k, v || null]);
   // שורה לכל קשר (חברה-כלי-סוג קשר); ברירת מחדל: סוג הקשר (הסדר הקבוע) ואז שם כלי השיט
   const allRows = c.roles
     .map((r) => ({ key: `${r.vessel}:${r.role}`, vessel: getVessel(r.vessel), role: r.role }))
@@ -85,15 +98,14 @@ export default function CompanyPage() {
   return (
     <EntityPage resetKey={c.id} sections={SECTIONS}
       header={
-        <EntityHead title={<Ltr>{c.name}</Ltr>}
-          meta={<>{c.type} · {c.country}, <Ltr>{c.city}</Ltr> · גודל צי <Num>{c.fleetSize}</Num> · עדכון אחרון <Num>{c.updated}</Num></>}
-          titleTags={<>
-            <ProfileTag profile={c.modelOutputs.profile} />
-            {c.modelOutputs.profile.mismatch && <MismatchTag text={c.modelOutputs.profile.mismatch} />}
-          </>}
-          badges={c.roleList.map((r) => <Chip key={r} tag>{r}</Chip>)} />
+        <EntityHead title={<Ltr>{c.name}</Ltr>} />
       }
-      summary={<ModelSummary outputs={c.modelOutputs} onGo={goSection} />}>
+      summary={<>
+        <Section id="details" title="פרטי חברה" flush>
+          <div className="company-facts"><Facts items={details} /></div>
+        </Section>
+        <ModelSummary outputs={c.modelOutputs} onGo={goSection} />
+      </>}>
       <Section id="fleet" title="כלי שיט קשורים" source={src} flush
         meta={allRows.length > 0 ? <>{countText} · מוצגים <Num>{available}</Num> מתוך <Num>{c.fleetSize}</Num> כלים הזמינים במערכת</> : null}>
         {allRows.length === 0 ? (

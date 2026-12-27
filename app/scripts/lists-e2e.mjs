@@ -32,7 +32,7 @@ const fill = async (p, sel, t) => { await p.click(sel); await p.keyboard.down('C
 const setTime = (p, i, val) => p.evaluate((i, val) => { const el = document.querySelectorAll('.lists-rangepop input[type=time]')[i]; const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, val); el.dispatchEvent(new Event('input', { bubbles: true })); }, i, val);
 const cnt = (p) => p.evaluate(() => document.querySelector('.lists-count [role=tab]').textContent.trim());
 const openAdd = async (p) => { await click(p, 'הוספת כלי'); await p.waitForSelector('.lists-addpop input'); };
-const heights = (p) => p.evaluate(() => ({ search: document.querySelector('.lists-searchrow').getBoundingClientRect().height, count: document.querySelector('.lists-count').getBoundingClientRect().height, row: document.querySelector('.lists-row')?.getBoundingClientRect().height ?? null }));
+const heights = (p) => p.evaluate(() => ({ search: document.querySelector('.lists-searchrow').getBoundingClientRect().height, count: document.querySelector('.lists-count').getBoundingClientRect().height, cmd: document.querySelector('.lists-cmdbar').getBoundingClientRect().height, row: document.querySelector('.lists-row')?.getBoundingClientRect().height ?? null }));
 const mapVesselCount = (p) => p.evaluate(() => { const s = window.__seaMap?.getSource('vessels')?.serialize?.().data; return s ? s.features.length : -1; });
 
 for (const [w, h] of [[1366, 768], [1920, 1080]]) {
@@ -46,7 +46,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(JSON.stringify(names1) === JSON.stringify(['ארכיון', 'חקירות', 'מעקב שוטף']), `${tag} תיקיות ממוינות לפי שם: ${names1.join(' | ')}`);
   const metas = await p.$$eval('.lists-ul .lists-row-sub', (m) => m.map((x) => x.textContent.trim()));
   ok(/2 רשימות · \d+ כלים/.test(metas[2]) && /0 רשימות/.test(metas[0]), `${tag} "N רשימות · M כלים": ${metas.join(' | ')}`);
-  ok((await cnt(p)) === 'תיקיות (3)' && (await p.$eval('.lists-count [role=tab]', (t) => t.getAttribute('aria-selected'))) === 'true' && (await p.$eval('.lists-count .lists-actions button', (b) => b.getAttribute('aria-label') === 'תיקייה חדשה' && b.textContent.trim() === 'תיקייה')) && !(await p.$('.lists-searchrow button')) && (await p.$eval('.lists-scroll', (e) => e.getAttribute('role') === 'tabpanel' && e.getAttribute('aria-labelledby').length > 0)) , `${tag} רמה 1: לשונית "תיקיות (3)" נבחרת, כפתור "תיקייה" בשורת הספירה, אין כפתור בשורת החיפוש`);
+  ok((await cnt(p)) === 'תיקיות (3)' && (await p.$eval('.lists-count [role=tab]', (t) => t.getAttribute('aria-selected'))) === 'true' && (await p.$eval('.lists-cmdbar button.ib', (b) => b.getAttribute('aria-label') === 'תיקייה חדשה' && b.classList.contains('primary'))) && !(await p.$('.lists-count button:not([role=tab])')) && (await p.$$('.lists-cmdbar button.ib')).length === 1 && !(await p.$('.lists-searchrow button')) && (await p.$eval('.lists-scroll', (e) => e.getAttribute('role') === 'tabpanel' && e.getAttribute('aria-labelledby').length > 0)) , `${tag} רמה 1: לשונית "תיקיות (3)" נבחרת, אייקון הוספה יחיד בשורת הפקודות (בשורת הלשונית אין כפתורים), אין כפתור בשורת החיפוש`);
   const h1 = await heights(p);
   ok((await p.$eval('.lists-searchrow input', (i) => i.placeholder)) === 'חיפוש תיקייה, רשימה או כלי', `${tag} placeholder החיפוש`);
   ok((await mapVesselCount(p)) >= 4 && (await trackCount(p)) === 0, `${tag} רמה 1: מפה עם כלי כל הרשימות (${await mapVesselCount(p)}), בלי מסלולים`);
@@ -57,7 +57,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   await p.keyboard.press('Tab'); await p.keyboard.press('Enter'); await wait(300);
   ok(/מחיקת תיקייה/.test(await text(p, '.ui-dialog h2, .ui-dialog [role=heading]') ?? '') || !!(await p.$('.ui-dialog')), `${tag} Enter על מחיקת תיקייה פותח דיאלוג`);
   await p.keyboard.press('Escape'); await wait(200);
-  await p.screenshot({ path: `${out}/stage12d-${w}-1-level1.png` });
+  await p.screenshot({ path: `${out}/stage12e-${w}-1-level1.png` });
 
   // חיפוש מקובץ
   await p.type('.lists-searchrow input', 'רשימת'); await wait(700);
@@ -72,7 +72,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   await fill(p, '.lists-searchrow input', 'מעקב'); await wait(700);
   groups = await p.$$eval('.lists-group', (g) => g.map((x) => x.textContent.split(' · ')[0].trim()));
   ok(groups.join() === 'תיקיות,רשימות', `${tag} חיפוש "מעקב": תיקיות ורשימות (${groups.join(', ')})`);
-  await p.screenshot({ path: `${out}/stage12d-${w}-2-search.png` });
+  await p.screenshot({ path: `${out}/stage12e-${w}-2-search.png` });
   await fill(p, '.lists-searchrow input', 'a'); await wait(600);
   ok((await rowNames(p)).length === 3 && !(await p.$('.lists-group')), `${tag} תו אחד: אין חיפוש`);
   await fill(p, '.lists-searchrow input', 'zzzzzz'); await wait(700);
@@ -94,12 +94,12 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(JSON.stringify(await crumbs(p)) === JSON.stringify(['כל התיקיות', 'מעקב שוטף']), `${tag} נתיב רמה 2: ${(await crumbs(p)).join(' › ')}`);
   ok((await p.evaluate(() => document.activeElement?.textContent.trim())) === 'מעקב שוטף', `${tag} הפוקוס עבר לכותרת הרמה`);
   ok(JSON.stringify(await rowNames(p)) === JSON.stringify(['רשימת מעקב א', 'רשימת מעקב ב']), `${tag} רשימות התיקייה`);
-  ok((await cnt(p)) === 'רשימות (2)' && (await p.$eval('.lists-count .lists-actions button', (b) => b.getAttribute('aria-label') === 'רשימה חדשה' && b.textContent.trim() === 'רשימה')) && !(await p.$('.lists-count .ib')) && !(await p.$('button[aria-label="שינוי שם התיקייה"]')) && !(await p.$('button[aria-label="מחיקת התיקייה"]')), `${tag} רמה 2: לשונית, כפתור "רשימה", בלי שינוי שם ומחיקה של התיקייה בשורת הספירה`);
+  ok((await cnt(p)) === 'רשימות (2)' && (await p.$eval('.lists-cmdbar button.ib', (b) => b.getAttribute('aria-label') === 'רשימה חדשה')) && (await p.$$('.lists-cmdbar button.ib')).length === 1 && !(await p.$('.lists-count .ib')) && !(await p.$('button[aria-label="שינוי שם התיקייה"]')) && !(await p.$('button[aria-label="מחיקת התיקייה"]')), `${tag} רמה 2: לשונית, כפתור "רשימה", בלי שינוי שם ומחיקה של התיקייה בשורת הספירה`);
   ok(await p.evaluate(() => { const c = document.querySelector('.lists-crumb.current'); const st = getComputedStyle(c); return document.activeElement === c && st.outlineStyle === 'none'; }), `${tag} פוקוס תוכנתי אחרי לחיצת עכבר: בלי טבעת`);
   const h2 = await heights(p);
-  ok(h1.search === h2.search && h1.count === h2.count && h1.row === h2.row, `${tag} גבהי חיפוש/ספירה/שורה זהים ברמות 1 ו-2 (${JSON.stringify(h1)} / ${JSON.stringify(h2)})`);
+  ok(h1.search === h2.search && h1.count === h2.count && h1.cmd === h2.cmd && h1.row === h2.row, `${tag} גבהי חיפוש/ספירה/שורה זהים ברמות 1 ו-2 (${JSON.stringify(h1)} / ${JSON.stringify(h2)})`);
   ok((await mapVesselCount(p)) >= 3 && (await trackCount(p)) === 0, `${tag} רמה 2: מפה עם כלי התיקייה (${await mapVesselCount(p)})`);
-  await p.screenshot({ path: `${out}/stage12d-${w}-3-level2.png` });
+  await p.screenshot({ path: `${out}/stage12e-${w}-3-level2.png` });
   await p.type('.lists-searchrow input', 'NORDIC'); await wait(700);
   ok((await p.$$eval('.lists-group', (g) => g.map((x) => x.textContent.split(' · ')[0].trim()))).join() === 'כלים' && urlOf(p).searchParams.get('q') === 'NORDIC' && (await cnt(p)) === 'תוצאות (1)', `${tag} רמה 2: חיפוש כללי מחזיר כלים, והספירה "N תוצאות"`);
   await fill(p, '.lists-searchrow input', ''); await wait(700);
@@ -116,17 +116,33 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(urlOf(p).searchParams.get('list') === 'l1' && urlOf(p).searchParams.get('folder') === 'f1', `${tag} לחיצה על רשימה: ?folder=f1&list=l1`);
   ok(JSON.stringify(await crumbs(p)) === JSON.stringify(['כל התיקיות', 'מעקב שוטף', 'רשימת מעקב א']), `${tag} נתיב רמה 3`);
   ok((await p.$$eval('.lists-table tbody tr', (r) => r.length)) === 4 && (await cnt(p)) === 'כלים (4)', `${tag} טבלה עם 4 כלים וספירה`);
-  ok(!!(await p.$('button[aria-label="הוספת כלי"]')) && !(await p.$('button[aria-label="רשימה חדשה"]')) && !(await p.$('button[aria-label="רשימה חדשה בתיקייה"]')) && !!(await p.$('button[aria-label="טווח תאריכים להצגת מסלולים"]')) && !(await p.$('button[aria-label="שינוי שם הרשימה"]')) && !(await p.$('button[aria-label="מחיקת הרשימה"]')) && (await p.$eval('.lists-count .lists-actions button', (b) => b.textContent.trim())) === 'כלי', `${tag} רמה 3: כפתור "כלי", טווח, בלי שינוי שם ומחיקה של הרשימה, בלי "רשימה חדשה"`);
+  ok(!!(await p.$('button[aria-label="הוספת כלי"]')) && !(await p.$('button[aria-label="רשימה חדשה"]')) && !(await p.$('button[aria-label="רשימה חדשה בתיקייה"]')) && !!(await p.$('button[aria-label="טווח תאריכים להצגת מסלולים"]')) && !(await p.$('button[aria-label="שינוי שם הרשימה"]')) && !(await p.$('button[aria-label="מחיקת הרשימה"]')) && !(await p.$('.lists-count button:not([role=tab])')), `${tag} רמה 3: בלי שינוי שם ומחיקה של הרשימה, בלי "רשימה חדשה", ובשורת הלשונית אין כפתורים`);
   const t3 = await p.evaluate(() => { const sc = document.querySelector('.lists-scroll'); const panel = document.querySelector('.lists-panel').getBoundingClientRect(); const ths = [...document.querySelectorAll('.lists-table th')]; return { sw: sc.scrollWidth, cw: sc.clientWidth, cols: ths.length, inside: ths.every((t) => { const r = t.getBoundingClientRect(); return r.left >= panel.left - 1 && r.right <= panel.right + 1; }), tw: document.querySelector('.lists-table').scrollWidth, tc: document.querySelector('.lists-table').clientWidth }; });
   ok(t3.sw <= t3.cw && t3.cols === 4 && t3.inside, `${tag} הטבלה בלי גלילה אופקית, 4 עמודות גלויות (${JSON.stringify(t3)})`);
+  const order = await p.$$eval('.lists-cmdbar button.ib', (b) => b.map((x) => x.getAttribute('aria-label')));
+  ok(order.join('|') === 'הוספת כלי|טווח תאריכים להצגת מסלולים|התמקדות בכל הכלים|פתיחה במפה הראשית|ייצוא CSV|העתקת מספרי IMO' && (await p.$$('.lists-cmdbar .lists-sep')).length === 2, `${tag} שישה אייקונים בשלוש קבוצות בסדר הנכון (${order.length})`);
+  ok(await p.$$eval('.lists-cmdbar button.ib', (b) => b.every((x) => { const r = x.getBoundingClientRect(); return Math.round(r.width) === 32 && Math.round(r.height) === 32; })), `${tag} כל האייקונים 32×32`);
+  ok(await p.evaluate(() => { const bar = document.querySelector('.lists-cmdbar'); return bar.scrollWidth <= bar.clientWidth; }), `${tag} שורת הפקודות בלי גלישה`);
+  await p.focus('.lists-cmdbar button.ib'); await p.keyboard.press('ArrowLeft');
+  ok((await p.evaluate(() => document.activeElement.getAttribute('aria-label'))) === 'טווח תאריכים להצגת מסלולים' && (await p.$$eval('.lists-cmdbar button.ib[tabindex="0"]', (b) => b.length)) === 1, `${tag} חץ מזיז פוקוס בין האייקונים (roving tabindex)`);
+  await p.keyboard.press('End');
+  ok((await p.evaluate(() => document.activeElement.getAttribute('aria-label'))) === 'העתקת מספרי IMO', `${tag} End עובר לאייקון האחרון`);
+  await p.keyboard.press('Tab');
+  ok(!(await p.evaluate(() => document.activeElement.closest('.lists-cmdbar'))), `${tag} Tab יוצא משורת הפקודות`);
+  await p.click('button[aria-label="העתקת מספרי IMO"]'); await wait(300);
+  ok(/הועתקו 4 מספרי IMO/.test(await text(p, '.sr-only[role=status]')), `${tag} העתקה מכריזה "הועתקו 4 מספרי IMO"`);
+  await p.click('button[aria-label="ייצוא CSV"]'); await wait(300);
+  ok(/יוצאו 4 כלים/.test(await text(p, '.sr-only[role=status]')), `${tag} ייצוא CSV מכריז`);
+  await p.click('button[aria-label="התמקדות בכל הכלים"]'); await wait(900);
+  ok(!!(await p.$('.lists-panel')), `${tag} התמקדות בכל הכלים פועלת בלי שגיאה`);
   const cut = await p.$eval('.lists-cut-ltr', (e) => { const c = getComputedStyle(e); return { dir: c.direction, to: c.textOverflow }; });
   ok(cut.dir === 'ltr' && cut.to === 'ellipsis' && (await p.$eval('.lists-cut-ltr', (e) => e.getAttribute('title').length > 0)), `${tag} עמודת סוג כלי: ltr עם ellipsis בסוף ו-title (${JSON.stringify(cut)})`);
   const cw = await p.$$eval('.lists-table col', (c) => c.map((x) => parseFloat(x.getAttribute('width'))));
-  ok(Math.abs(cw[0] - 40.8) < 1.5 && Math.abs(cw[1] - 20.4) < 1.5 && Math.abs(cw[2] - 32.7) < 1.5, `${tag} רוחבי עמודות ~40/20/32 (${cw.join(', ')})`);
+  ok(Math.abs(cw[0] - 36) < 1.5 && Math.abs(cw[1] - 26) < 1.5 && Math.abs(cw[2] - 30) < 1.5, `${tag} רוחבי עמודות ~36/26/30 (${cw.join(', ')})`);
   const h3 = await heights(p);
-  ok(h3.search === h1.search && h3.count === h1.count, `${tag} גבהי חיפוש וספירה ברמה 3 זהים לרמה 1 (${JSON.stringify(h3)})`);
+  ok(h3.search === h1.search && h3.count === h1.count && h3.cmd === h1.cmd, `${tag} גבהי חיפוש וספירה ברמה 3 זהים לרמה 1 (${JSON.stringify(h3)})`);
   ok(!!(await p.$('button[aria-label="הסר את NORDIC AURORA מהרשימה"]')) && (await p.$eval('button[aria-label="הסר את NORDIC AURORA מהרשימה"]', (b) => getComputedStyle(b).opacity)) === '1' && !!(await p.$('.lists-imo')), `${tag} כפתור הסרה גלוי תמיד ו-IMO בשורה משנית`);
-  await p.screenshot({ path: `${out}/stage12d-${w}-4-level3.png` });
+  await p.screenshot({ path: `${out}/stage12e-${w}-4-level3.png` });
   // סינון הטבלה
   await p.type('.lists-searchrow input', 'NORDIC'); await wait(700);
   ok((await p.$$eval('.lists-table tbody tr', (r) => r.length)) === 1 && (await cnt(p)) === 'כלים (1/4)', `${tag} חיפוש ברמה 3 מסנן את הטבלה`);
@@ -140,7 +156,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(!!(await p.$('.lists-rangepop')) && (await text(p, '.lists-rangepop .mt-popfoot button')) === 'הצג', `${tag} חלון הטווח עם "הצג"`);
   const rp = await p.evaluate(() => { const r = document.querySelector('.lists-rangepop').getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, bt: r.bottom, vw: innerWidth, vh: innerHeight }; });
   ok(rp.l >= 0 && rp.r <= rp.vw && rp.bt <= rp.vh, `${tag} החלון בתוך המסך (${Math.round(rp.l)}–${Math.round(rp.r)} מתוך ${rp.vw})`);
-  await p.screenshot({ path: `${out}/stage12d-${w}-5-level3-range.png` });
+  await p.screenshot({ path: `${out}/stage12e-${w}-5-level3-range.png` });
   await p.keyboard.press('Escape'); await wait(200);
   ok(!(await p.$('.lists-rangepop')) && (await p.evaluate(() => document.activeElement?.getAttribute('aria-label'))) === 'טווח תאריכים להצגת מסלולים', `${tag} Esc סוגר ומחזיר פוקוס`);
   await click(p, 'טווח תאריכים להצגת מסלולים'); await wait(200);
@@ -152,7 +168,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   const u = urlOf(p);
   ok(/^\d+$/.test(u.searchParams.get('from') ?? '') && u.searchParams.get('sort') === 'type.asc', `${tag} from/to בכתובת, ושאר המצב נשמר`);
   ok((await trackCount(p)) === 4 && (await p.$$eval('.lists-table .mt-swatch', (s) => s.length)) === 4, `${tag} רמה 3 + "הצג": מסלול וריבוע צבע לכל כלי`);
-  await p.screenshot({ path: `${out}/stage12d-${w}-6-level3-tracks.png` });
+  await p.screenshot({ path: `${out}/stage12e-${w}-6-level3-tracks.png` });
   // רענון משחזר
   const href = p.url();
   await p.reload({ waitUntil: 'networkidle0' }); await p.waitForFunction(() => window.__seaMap?.isStyleLoaded?.(), { timeout: 20000 }).catch(() => {}); await wait(900);
@@ -162,7 +178,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(/הקלד שם, IMO או MMSI/.test(await text(p, '.lists-addpop')) && !(await p.$('.lists-addlist')), `${tag} חלון הוספה: בלי חיפוש לא מוצגים כלים`);
   const pr = await p.evaluate(() => { const r = document.querySelector('.lists-addpop').getBoundingClientRect(); return { l: r.left, r: r.right, vw: innerWidth }; });
   ok(pr.l >= 0 && pr.r <= pr.vw, `${tag} חלון ההוספה לא נחתך (${Math.round(pr.l)}–${Math.round(pr.r)})`);
-  await p.screenshot({ path: `${out}/stage12d-${w}-5b-level3-add.png` });
+  await p.screenshot({ path: `${out}/stage12e-${w}-5b-level3-add.png` });
   await p.type('.lists-addpop input', 'GULF'); await wait(300);
   await p.click('.lists-addpop [role=option]:not([aria-disabled])'); await wait(600);
   ok((await cnt(p)) === 'כלים (5)' && (await trackCount(p)) === 5 && !!(await p.$('.lists-addpop')), `${tag} לחיצה על תוצאה מוסיפה, החלון נשאר פתוח, ספירה ומסלולים מתעדכנים`);
@@ -201,12 +217,10 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   // ===== מצבים ריקים =====
   p = await open(w, h, '/lists?folder=f3');
   ok((await text(p, '.ui-state strong')) === 'אין רשימות בתיקייה' && (await mapVesselCount(p)) === 0, `${tag} תיקייה ריקה: מצב ריק ומפה בלי כלים`);
-  await p.screenshot({ path: `${out}/stage12d-${w}-7-empty-folder.png` });
+  await p.screenshot({ path: `${out}/stage12e-${w}-7-empty-folder.png` });
   await p.close();
   p = await open(w, h, '/lists?folder=f2&list=l3');
   ok((await text(p, '.lists-scroll .ui-state strong')) === 'הרשימה ריקה', `${tag} רשימה ריקה: מצב ריק בטבלה`);
-  await click(p, 'טווח תאריכים להצגת מסלולים'); await wait(200);
-  ok(await p.$eval('.lists-rangepop .mt-popfoot button', (e) => e.disabled) && /ריקה/.test(await text(p, '.lists-rangepop .mt-field-note')), `${tag} רשימה ריקה: "הצג" מושבת עם הסבר`);
   await p.close();
 }
 
@@ -226,7 +240,7 @@ await click(p, 'מחיקת תיקייה תיקייה ב'); await wait(500);
 ok(!(await p.$('.ui-dialog')) && !JSON.stringify(await rowNames(p)).includes('תיקייה ב') && /נמחקה/.test(await text(p, '.sr-only[role=status]')), 'מחיקת תיקייה ריקה: בלי אישור, והמחיקה מוכרזת');
 await click(p, 'מחיקת תיקייה מעקב שוטף'); await wait(300);
 ok(/למחוק את התיקייה "מעקב שוטף" ואת 2 הרשימות שבה\? הכלים עצמם לא יימחקו/.test(await text(p, '.ui-dialog p')), 'דיאלוג מחיקת תיקייה: "ואת 2 הרשימות... הכלים עצמם לא יימחקו"');
-await p.screenshot({ path: `${out}/stage12d-1366-8-delete-folder.png` });
+await p.screenshot({ path: `${out}/stage12e-1366-8-delete-folder.png` });
 await click(p, 'ביטול'); await wait(300);
 ok(JSON.stringify(await rowNames(p)).includes('מעקב שוטף'), 'ביטול משאיר את התיקייה');
 await click(p, 'תיקייה חקירות'); await wait(600);
@@ -256,7 +270,21 @@ ok(n >= 12, `רשימה גדולה: ${n} כלים`);
 await click(p, 'טווח תאריכים להצגת מסלולים'); await wait(200);
 await p.click('.lists-rangepop .mt-presets button:nth-child(5)'); await p.click('.lists-rangepop .mt-popfoot button'); await wait(1200);
 ok((await trackCount(p)) === 10 && /10 הכלים הראשונים/.test(await text(p, '.lists-note')), `${n} כלים: מסלולים ל-10 הראשונים והערה`);
-await p.screenshot({ path: `${out}/stage12d-1366-9-over10.png` });
+await p.screenshot({ path: `${out}/stage12e-1366-9-over10.png` });
+await p.close();
+
+// ===== פתיחה במפה הראשית ורשימה ריקה =====
+p = await open(1366, 768, '/lists?folder=f2&list=l3');
+const st = await p.$$eval('.lists-cmdbar button.ib', (b) => b.map((x) => [x.getAttribute('aria-label'), x.getAttribute('aria-disabled') === 'true', x.querySelector('.ib-tip')?.textContent]));
+ok(st[0][1] === false && st.slice(1).every((x) => x[1] && x[2] === 'הרשימה ריקה'), 'רשימה ריקה: הכול מושבת חוץ מהוספה, עם הסיבה בטולטיפ');
+await p.screenshot({ path: `${out}/stage12e-1366-8-empty-list.png` });
+await p.close();
+p = await open(1366, 768, '/lists?folder=f1&list=l1');
+await click(p, 'פתיחה במפה הראשית'); await wait(800);
+ok(new URL(p.url()).pathname === '/', 'פתיחה במפה הראשית: סט ריק, עובר ישר ל-/');
+await p.evaluate(() => { history.back(); }); await wait(900);
+await click(p, 'פתיחה במפה הראשית'); await wait(500);
+ok(!!(await p.$('.ui-dialog')) && /הסט הנוכחי יוחלף/.test(await text(p, '.ui-dialog p')), 'סט לא ריק: דיאלוג אישור לפני החלפה');
 await p.close();
 
 // ===== AddToListDialog: מקובץ לפי תיקייה, ואותו מקור כמו הדף =====

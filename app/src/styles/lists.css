@@ -24,14 +24,16 @@ button.lists-crumb:hover { text-decoration: underline; }
 .lists-searchrow .ai-search { width: 100%; }
 
 /* שורת ספירה: ספירה בצד ה-start, פעולות בקצה. מפרידה אחת מעל התוכן */
-.lists-count { display: flex; align-items: center; gap: var(--space-3); box-sizing: border-box; height: var(--row-h); padding-inline: var(--space-4); font-size: var(--fs-sm); color: var(--text-secondary); border-bottom: 1px solid var(--border); }
+.lists-count { display: flex; align-items: center; gap: var(--space-3); box-sizing: border-box; height: var(--control-h); padding-inline: var(--space-4); font-size: var(--fs-sm); color: var(--text-secondary); border-bottom: 1px solid var(--border); }
 /* לשונית אחת תמיד נבחרת (ui-tablist): יושבת על קו ההפרדה היחיד */
 .lists-tablist { align-self: stretch; height: auto; padding: 0; border: 0; }
 .lists-tablist [role=tab] { height: 100%; padding-inline: var(--space-1); cursor: default; font-weight: 600; }
 .lists-tablist [role=tab]:focus-visible { outline-offset: -2px; }
 .lists-removed { color: var(--text-secondary); }
-.lists-actions { display: flex; align-items: center; gap: var(--space-1); margin-inline-start: auto; }
-.lists-sep { width: 1px; height: var(--space-5); margin-inline: var(--space-1); background: var(--border); }
+/* שורת פקודות: אייקוני sm אחידים בשלוש קבוצות (הוספה | מפה | נתונים), קו דק מתחת */
+.lists-cmdbar { display: flex; align-items: center; gap: var(--space-1); box-sizing: border-box; padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--border); }
+.lists-group-a, .lists-group-b, .lists-group-c { display: flex; align-items: center; gap: var(--space-1); }
+.lists-sep { width: 1px; height: var(--space-5); margin-inline: var(--space-2); background: var(--border); }
 .lists-range { position: relative; }
 /* החלון נפתח מתחת לאייקון ומיושר לקצה ה-start שלו */
 .lists-range .mt-vpop.lists-rangepop { inset-block-end: auto; inset-block-start: calc(100% + var(--space-2)); inset-inline-end: auto; inset-inline-start: 0; max-width: calc(100vw - var(--space-6)); }
@@ -68,12 +70,12 @@ button.lists-crumb:hover { text-decoration: underline; }
 .lists-table td { white-space: nowrap; }
 .lists-name { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .lists-name-text { display: grid; min-width: 0; line-height: var(--lh-xs); }
-.lists-name-text .cell-link { overflow: hidden; text-overflow: ellipsis; }
+.lists-name-text .cell-link { display: block; direction: ltr; text-align: right; overflow: hidden; text-overflow: ellipsis; } /* שם באנגלית: נחתך בסוף, מיושר לקצה ההתחלה */
 .lists-imo { font-size: var(--fs-xs); color: var(--text-secondary); }
 .lists-cut { display: block; overflow: hidden; text-overflow: ellipsis; }
 
 /* חלון הוספת כלי (רמה 3): ברוחב הפאנל פחות שוליים */
-.ui-pop.lists-addpop { inline-size: calc(var(--drawer-w) - var(--space-5)); min-width: 0; max-width: calc(100vw - var(--space-5)); display: grid; gap: var(--space-2); }
+.ui-pop.lists-addpop { inline-size: calc(var(--drawer-w) - var(--space-6)); min-width: 0; max-width: calc(100vw - var(--space-6)); display: grid; gap: var(--space-2); }
 .lists-addpop .ui-input { width: 100%; }
 .lists-addhint { margin: 0; padding: var(--space-2); font-size: var(--fs-sm); color: var(--text-secondary); }
 .lists-addlist { list-style: none; margin: 0; padding: 0; max-height: calc(var(--row-h) * 5); overflow-y: auto; }

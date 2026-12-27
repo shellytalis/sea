@@ -191,3 +191,22 @@ test('planTracks: מסלולים ל-10 הראשונים בלבד, צבע לפי 
   assert.equal(hasTrackData({ lat: 1, lon: 2 }), false);
   assert.equal(hasTrackData(null), false);
 });
+
+test('buildListCsv: כותרות, מרכאות ופסיקים בשמות, MMSI כטקסט', async () => {
+  const { buildListCsv, imoLines, csvFileName, LIST_CSV_COLUMNS } = await import('./export.js');
+  const vs = [
+    { name: 'SEA "STAR", I', imo: '9487231', mmsi: '000123456', flag: 'נורווגיה', type: 'Crude Oil Tanker' },
+    { name: 'B', imo: '9612045', mmsi: '257184000', flag: undefined, type: 'LNG, Carrier' },
+  ];
+  const csv = buildListCsv(vs);
+  assert.ok(csv.startsWith('\uFEFF'));
+  const lines = csv.slice(1).split('\r\n');
+  assert.equal(lines.length, 3);
+  assert.equal(lines[0], LIST_CSV_COLUMNS.map((c) => `"${c}"`).join(','));
+  assert.equal(lines[1], '"SEA ""STAR"", I","9487231",="000123456","נורווגיה","Crude Oil Tanker"');
+  assert.equal(lines[2], '"B","9612045",="257184000","","LNG, Carrier"');
+  assert.equal(imoLines(vs), '9487231\n9612045');
+  assert.equal(imoLines([]), '');
+  assert.equal(csvFileName('רשימה: א/ב'), 'רשימה אב.csv');
+  assert.equal(csvFileName('  '), 'רשימה.csv');
+});

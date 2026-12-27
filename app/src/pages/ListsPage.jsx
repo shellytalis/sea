@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { CalendarRange, Check, ChevronLeft, Folder, List as ListIcon, Pencil, Plus, Ship, Trash2, X } from 'lucide-react';
+import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { CalendarRange, Check, ChevronLeft, Copy, Download, Focus, Folder, List as ListIcon, MapPinned, Pencil, Plus, Ship, Trash2, X } from 'lucide-react';
 import MapView from '../components/MapView';
 import { RangePopover } from '../components/map-tools/Toolbars';
 import { EXTRA_VESSELS, VESSELS, getVessel } from '../data/vessels';
 import {
   NAME_MAX, folderOf, folderStats, listsOf, searchAll, sortedFolders, validateFolderName, validateListName, vesselIdsOf,
 } from '../lists/model';
+import { buildListCsv, csvFileName, imoLines } from '../lists/export';
 import { buildListsParams, parseListsParams, planTracks, rangeHours } from '../lists/url';
 import { addToolLayers, setToolData } from '../map/layers';
 import { DEFAULT_RANGE, fmtFull, rangeLabel, resolveRange } from '../map/range';
@@ -14,7 +15,9 @@ import { demoTrack } from '../map/route';
 import { buildScene } from '../map/scene';
 import { useUnit } from '../map/units';
 import useMarkers from '../map/useMarkers';
+import { downloadCsv } from '../area/csv';
 import { useLists } from '../state/lists';
+import { MAX_SET, useVesselSet } from '../state/vesselSet';
 import Button from '../ui/Button';
 import Chip from '../ui/Chip';
 import Dialog from '../ui/Dialog';
@@ -101,7 +104,7 @@ const countText = (n, one, many) => <><Num>{n}</Num> {n === 1 ? one : many}</>;
 const folderSub = (s) => <>{countText(s.lists, 'רשימה', 'רשימות')} · {countText(s.vessels, 'כלי', 'כלים')}</>;
 
 /** שלד משותף לשלוש הרמות: נתיב (2-3), שורת חיפוש עם + בקצה, שורת ספירה עם פעולות, ותוכן שגולל לבדו */
-function Skeleton({ crumbs, search, tab, removed, add, actions, extra, children }) {
+function Skeleton({ crumbs, search, tab, removed, add, groups = [], extra, children }) {
   const id = useId();
   return (
     <>
@@ -112,20 +115,43 @@ function Skeleton({ crumbs, search, tab, removed, add, actions, extra, children 
           <button type="button" role="tab" id={`${id}-t`} aria-selected="true" aria-controls={`${id}-p`} tabIndex={0}>{tab}</button>
         </div>
         {removed}
-        <div className="lists-actions" role="toolbar" aria-label="פעולות">
-          {add}
-          {actions && <><span className="lists-sep" aria-hidden="true" />{actions}</>}
-        </div>
       </div>
+      <CommandBar>
+        <div className="lists-group-a">{add}</div>
+        {groups.map((g, i) => <Fragment key={i}><span className="lists-sep" aria-hidden="true" />{g}</Fragment>)}
+      </CommandBar>
       {extra}
       <div className="lists-scroll" role="tabpanel" id={`${id}-p`} aria-labelledby={`${id}-t`}>{children}</div>
     </>
   );
 }
 
-/** כפתור הוספה מתויג בשורת הספירה: "תיקייה" / "רשימה" / "כלי" (aria-label ו-title מלאים) */
-function AddButton({ short, full, ...rest }) {
-  return <Button size="sm" aria-label={full} title={full} icon={<Plus size={16} aria-hidden="true" />} {...rest}>{short}</Button>;
+/** שורת פקודות: toolbar עם roving tabindex; חיצים (ב-RTL שמאלה מתקדם) ו-Home/End, ו-Tab יוצא מהשורה */
+function CommandBar({ children }) {
+  const ref = useRef(null);
+  const cur = useRef(0);
+  const items = () => [...ref.current.querySelectorAll('button.ib')];
+  useEffect(() => {
+    const all = items();
+    if (cur.current >= all.length) cur.current = 0;
+    all.forEach((b, i) => b.setAttribute('tabindex', i === cur.current ? '0' : '-1'));
+  });
+  const onFocus = (e) => { const i = items().indexOf(e.target); if (i >= 0) { cur.current = i; items().forEach((b, j) => b.setAttribute('tabindex', j === i ? '0' : '-1')); } };
+  const onKey = (e) => {
+    const all = items();
+    const i = all.indexOf(document.activeElement);
+    if (i < 0) return;
+    const next = e.key === 'ArrowLeft' ? i + 1 : e.key === 'ArrowRight' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : null;
+    if (next === null) return;
+    e.preventDefault();
+    all[(next + all.length) % all.length].focus();
+  };
+  return <div ref={ref} className="lists-cmdbar lists-actions" role="toolbar" aria-label="פעולות" onFocus={onFocus} onKeyDown={onKey}>{children}</div>;
+}
+
+/** כפתור ההוספה: הכפתור היחיד במבטא, הראשון בשורת הפקודות */
+function AddButton({ label, ...rest }) {
+  return <IconButton icon={Plus} size="sm" variant="primary" label={label} {...rest} />;
 }
 
 /** תוצאות חיפוש כלליות (רמות 1 ו-2): מקובצות לתיקיות / רשימות / כלים, כל אחת עם ספירה */
@@ -156,7 +182,7 @@ function Level1({ store, q, clearQ, patch, openFolder, openList, openVessel, ask
   return (
     <Skeleton crumbs={crumbs}
       search={<SearchField key="l1" value={q} onChange={(v) => patch({ q: v })} label="חיפוש תיקייה, רשימה או כלי" placeholder="חיפוש תיקייה, רשימה או כלי" className="ai-search" />}
-      add={<AddButton short="תיקייה" full="תיקייה חדשה" onClick={() => ask({ type: 'folder-new' })} />}
+      add={<AddButton label="תיקייה חדשה" onClick={() => ask({ type: 'folder-new' })} />}
       tab={found ? <>תוצאות (<Num>{resultCount(found)}</Num>)</> : <>תיקיות (<Num>{folders.length}</Num>)</>}>
       {found ? <Results found={found} state={state} clearQ={clearQ} openFolder={openFolder} openList={openList} openVessel={openVessel} /> : folders.length === 0 ? (
         <EmptyState title="אין תיקיות עדיין"><span>לחץ על + כדי ליצור תיקייה לארגון רשימות של כלים.</span></EmptyState>
@@ -178,7 +204,7 @@ function Level2({ store, folder, q, clearQ, patch, openFolder, openList, openVes
   return (
     <Skeleton crumbs={crumbs}
       search={<SearchField key={`l2-${folder.id}`} value={q} onChange={(v) => patch({ q: v })} label="חיפוש תיקייה, רשימה או כלי" placeholder="חיפוש תיקייה, רשימה או כלי" className="ai-search" />}
-      add={<AddButton short="רשימה" full="רשימה חדשה" onClick={() => ask({ type: 'list-new' })} />}
+      add={<AddButton label="רשימה חדשה" onClick={() => ask({ type: 'list-new' })} />}
       tab={found ? <>תוצאות (<Num>{resultCount(found)}</Num>)</> : <>רשימות (<Num>{all.length}</Num>)</>}>
       {found ? <Results found={found} state={state} clearQ={clearQ} openFolder={openFolder} openList={openList} openVessel={openVessel} /> : all.length === 0 ? (
         <EmptyState title="אין רשימות בתיקייה"><span>לחץ על + כדי ליצור רשימה ולהוסיף אליה כלים.</span></EmptyState>
@@ -214,9 +240,9 @@ function AddVesselPop({ list, store }) {
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((i) => (i - 1 + results.length) % results.length); }
     else if (e.key === 'Enter') { e.preventDefault(); add(results[Math.min(active, results.length - 1)]); }
   };
-  const anchor = <AddButton ref={btn} short="כלי" full="הוספת כלי" aria-haspopup="dialog" aria-expanded={open} onClick={() => (open ? close() : setOpen(true))} />;
+  const anchor = <AddButton buttonRef={btn} label="הוספת כלי" aria-haspopup="dialog" aria-expanded={open} onClick={() => (open ? close() : setOpen(true))} />;
   return (
-    <Popover open={open} onClose={close} anchor={anchor} align="end" className="lists-addpop" panelProps={{ role: 'dialog', 'aria-label': 'הוספת כלי לרשימה' }}>
+    <Popover open={open} onClose={close} anchor={anchor} className="lists-addpop" panelProps={{ role: 'dialog', 'aria-label': 'הוספת כלי לרשימה' }}>
       <input type="search" className="ui-input" autoFocus autoComplete="off" aria-label="חיפוש כלי להוספה" placeholder="שם כלי, IMO או MMSI" value={query}
         role="combobox" aria-expanded="true" aria-controls={listId} aria-activedescendant={results.length ? `${listId}-${active}` : undefined}
         onChange={(e) => { setQuery(e.target.value); setActive(0); }} onKeyDown={onKey} />
@@ -243,7 +269,7 @@ function AddVesselPop({ list, store }) {
 }
 
 /** רמה 3: טבלת הכלים של הרשימה, בעמודות שנכנסות בפאנל בלי גלילה אופקית */
-function Level3({ store, list, vessels, q, sort, selId, shown, plan, draftRange, setDraftRange, patch, focusVessel, onRemoved, removedMsg, crumbs }) {
+function Level3({ store, list, vessels, q, sort, selId, shown, plan, draftRange, setDraftRange, patch, focusVessel, onRemoved, removedMsg, crumbs, onFit, onMain, onExport, onCopy }) {
   const [pop, setPop] = useState(false);
   const rangeBtn = useRef(null);
 
@@ -261,22 +287,23 @@ function Level3({ store, list, vessels, q, sort, selId, shown, plan, draftRange,
     patch({ range });
     rangeBtn.current?.focus();
   };
-  const blockReason = vessels.length === 0 ? 'הרשימה ריקה. הוסף כלים כדי להציג מסלולים' : null;
+  const empty = vessels.length === 0;
+  const off = empty ? { disabled: true, disabledReason: 'הרשימה ריקה' } : {};
 
   // ריבוע הצבע: רק כשמסלולים מוצגים, ורק לכלי שמציירים לו מסלול (הצבע לפי המיקום ברשימה, לא לפי המיון)
   const colorById = useMemo(() => new Map(shown ? plan.tracked.map((t) => [t.vessel.id, t.vi]) : []), [shown, plan]);
   const columns = [
-    { id: 'name', label: 'שם הכלי', weight: 40, sort: true, render: (r) => (
+    { id: 'name', label: 'שם הכלי', weight: 36, sort: true, render: (r) => (
       <span className="lists-name">
         {colorById.has(r.vessel.id) && <VesselTag index={colorById.get(r.vessel.id)} />}
         <span className="lists-name-text">
-          <Link to={`/vessels/${r.vessel.id}`} className="cell-link" onClick={(e) => e.stopPropagation()}><Ltr>{r.vessel.name}</Ltr></Link>
+          <Link to={`/vessels/${r.vessel.id}`} className="cell-link" title={r.vessel.name} onClick={(e) => e.stopPropagation()}><Ltr>{r.vessel.name}</Ltr></Link>
           <Mono className="lists-imo">{r.vessel.imo}</Mono>
         </span>
       </span>
     ) },
-    { id: 'flag', label: 'דגל', weight: 20, sort: true, render: (r) => <span className="lists-cut" title={r.vessel.flag}>{r.vessel.flag}</span> },
-    { id: 'type', label: 'סוג כלי', weight: 32, sort: true, render: (r) => <Ltr className="lists-cut lists-cut-ltr" title={r.vessel.type}>{r.vessel.type}</Ltr> },
+    { id: 'flag', label: 'דגל', weight: 26, sort: true, render: (r) => <span className="lists-cut" title={r.vessel.flag}>{r.vessel.flag}</span> },
+    { id: 'type', label: 'סוג כלי', weight: 30, sort: true, render: (r) => <Ltr className="lists-cut lists-cut-ltr" title={r.vessel.type}>{r.vessel.type}</Ltr> },
     { id: 'remove', label: 'הסרה', srLabel: 'הסרה מהרשימה', weight: 8, render: (r) => (
       <Button variant="icon" size="sm" aria-label={`הסר את ${r.vessel.name} מהרשימה`} title="הסר מהרשימה" onClick={(e) => { e.stopPropagation(); store.removeVessel(list.id, r.vessel.id); onRemoved(r.vessel.id); }}><X size={16} aria-hidden="true" /></Button>
     ) },
@@ -289,16 +316,24 @@ function Level3({ store, list, vessels, q, sort, selId, shown, plan, draftRange,
       add={<AddVesselPop list={list} store={store} />}
       tab={<>כלים (<Num>{s ? <>{rows.length}/{vessels.length}</> : vessels.length}</Num>)</>}
       removed={<span className="lists-removed" role="status">{removedMsg}</span>}
-      actions={<>
-        <div className="lists-range">
-          <IconButton icon={CalendarRange} label="טווח תאריכים להצגת מסלולים" buttonRef={rangeBtn} pressed={!!shown} aria-haspopup="dialog" aria-expanded={pop}
-            onClick={() => setPop((p) => !p)} />
-          {pop && (
-            <RangePopover range={{ ...resolveRange(draftRange), preset: draftRange.preset ?? null }} onApply={applyRange} onCancel={closePop} applyLabel="הצג"
-              title="טווח תאריכים להצגת מסלולים" blockReason={blockReason} className="lists-rangepop" />
-          )}
-        </div>
-      </>}
+      groups={[
+        <div key="map" className="lists-group-b">
+          <div className="lists-range">
+            <IconButton icon={CalendarRange} size="sm" label="טווח תאריכים להצגת מסלולים" buttonRef={rangeBtn} pressed={!!shown && !empty} aria-haspopup="dialog" aria-expanded={pop}
+              {...off} onClick={() => setPop((p) => !p)} />
+            {pop && !empty && (
+              <RangePopover range={{ ...resolveRange(draftRange), preset: draftRange.preset ?? null }} onApply={applyRange} onCancel={closePop} applyLabel="הצג"
+                title="טווח תאריכים להצגת מסלולים" blockReason={null} className="lists-rangepop" />
+            )}
+          </div>
+          <IconButton icon={Focus} size="sm" label="התמקדות בכל הכלים" {...off} onClick={onFit} />
+          <IconButton icon={MapPinned} size="sm" label="פתיחה במפה הראשית" {...off} onClick={onMain} />
+        </div>,
+        <div key="data" className="lists-group-c">
+          <IconButton icon={Download} size="sm" label="ייצוא CSV" {...off} onClick={onExport} />
+          <IconButton icon={Copy} size="sm" label="העתקת מספרי IMO" {...off} onClick={onCopy} />
+        </div>,
+      ]}
       extra={shown && (
         <div className="lists-rangerow">
           <span className="lists-rangechip">
@@ -328,6 +363,8 @@ export default function ListsPage() {
   const [params, setParams] = useSearchParams();
   const [map, setMap] = useState(null);
   const [unit] = useUnit();
+  const vs = useVesselSet();
+  const navigate = useNavigate();
   const paramKey = params.toString();
   // מצב מה-URL: רמה, תיקייה, רשימה (מזהה לא קיים: חוזרים בשקט לרמה התקפה), חיפוש, מיון, כלי מודגש וטווח מוצג
   const view = useMemo(() => parseListsParams(paramKey, state), [paramKey, state]);
@@ -416,6 +453,11 @@ export default function ListsPage() {
       return l && <NameDialog title="שינוי שם הרשימה" label="שם הרשימה" initial={l.name} validate={(v) => validateListName(v, lists, l.folderId, id)} confirmLabel="שמור"
         onConfirm={(v) => { if (store.renameList(id, v).ok) { close(); setNotice('שם הרשימה שונה'); } }} onClose={close} />;
     }
+    if (type === 'to-main') {
+      return <Dialog title="פתיחה במפה הראשית" onClose={close} footer={<><Button variant="primary" onClick={sendToMain}>המשך</Button><Button onClick={close}>ביטול</Button></>}>
+        <p>הסט הנוכחי יוחלף בכלי הרשימה (עד {MAX_SET} הראשונים). להמשיך?</p>
+      </Dialog>;
+    }
     if (type === 'list-delete') {
       const l = lists.find((x) => x.id === id);
       return l && <Dialog title="מחיקת רשימה" onClose={close} footer={<>
@@ -468,6 +510,32 @@ export default function ListsPage() {
     map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: 80, maxZoom: 6, duration: 600 });
   }, [map, level, folderId, listId, vessels]);
 
+  const fitAll = () => {
+    if (!map || !vessels.length) return;
+    const lats = vessels.map((v) => v.lat), lons = vessels.map((v) => v.lon);
+    map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: 80, maxZoom: 6, duration: 600 });
+  };
+  const exportCsv = () => { downloadCsv(buildListCsv(vessels), csvFileName(list.name)); setNotice(`יוצאו ${vessels.length} כלים ל-CSV`); };
+  const copyImos = async () => {
+    const text = imoLines(vessels);
+    let done = false;
+    try { await navigator.clipboard.writeText(text); done = true; } catch { /* הלוח חסום: חלופה בשדה מוסתר */ }
+    if (!done) {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); ta.className = 'sr-only';
+      document.body.appendChild(ta); ta.select();
+      try { done = document.execCommand('copy'); } catch { /* */ }
+      ta.remove();
+    }
+    setNotice(done ? `הועתקו ${vessels.length} מספרי IMO` : 'ההעתקה נחסמה בדפדפן');
+  };
+  function sendToMain() {
+    vs.state.ids.forEach((id) => vs.remove(id));
+    vessels.slice(0, MAX_SET).forEach((v) => vs.add(v.id));
+    close();
+    navigate('/');
+  }
+  const askMain = () => (vs.state.ids.length ? ask({ type: 'to-main' }) : sendToMain());
   const focusVessel = (v) => {
     patch({ selId: v.id });
     map?.easeTo({ center: [v.lon, v.lat], zoom: Math.max(map.getZoom(), 6), duration: 600 });
@@ -496,7 +564,7 @@ export default function ListsPage() {
           {level === 1 && <Level1 {...common} ask={(d) => (d.type === 'folder-delete' ? askDeleteFolder(d) : ask(d))} />}
           {level === 2 && folder && <Level2 {...common} folder={folder} ask={(d) => (d.type === 'folder-delete' ? askDeleteFolder(d) : ask(d))} />}
           {level === 3 && list && <Level3 key={list.id} {...common} list={list} vessels={vessels} sort={sort} selId={selId} shown={shown} plan={plan}
-            draftRange={draftRange} setDraftRange={setDraftRange} focusVessel={focusVessel}
+            draftRange={draftRange} setDraftRange={setDraftRange} onFit={fitAll} onMain={askMain} onExport={exportCsv} onCopy={copyImos} focusVessel={focusVessel}
             onRemoved={(vid) => { setRemovedMsg('הכלי הוסר מהרשימה'); if (selId === vid) patch({ selId: null }); }} removedMsg={removedMsg} />}
         </div>
       </section>

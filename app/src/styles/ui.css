@@ -330,6 +330,9 @@
 .ib[aria-expanded='true']::after, .ib[aria-pressed='true']::after, .ib[aria-pressed='mixed']::after, .mt-seg button.active::after { content: ''; position: absolute; inset-block-end: 2px; inset-inline-start: calc(50% - var(--space-2)); width: var(--space-4); border-bottom: 2px solid var(--ui-active-line); }
 .ib[aria-pressed='mixed']::after { border-bottom-style: dashed; }
 .ib[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
+.ib.sm { width: var(--control-h-sm); height: var(--control-h-sm); }
+.ib.primary { background: var(--accent); color: var(--on-accent); }
+.ib.primary:hover:not([aria-disabled='true']) { background: var(--accent-hover); border-color: transparent; color: var(--on-accent); }
 .ib.captioned { width: 100%; height: 64px; min-height: 64px; flex-direction: column; gap: var(--space-1); padding: var(--space-1) 0; border-radius: 0; font-size: var(--fs-xs); line-height: var(--lh-xs); text-align: center; }
 .ib-tip { position: absolute; z-index: var(--z-tooltip); inset-inline-start: 50%; transform: translateX(50%); height: var(--space-5); display: inline-flex; align-items: center; padding: 0 var(--space-2); background: var(--surface-raised); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); color: var(--text-primary); font-size: var(--fs-xs); line-height: var(--lh-xs); font-weight: 400; white-space: nowrap; pointer-events: none; visibility: hidden; opacity: 0; transition: opacity 80ms, visibility 80ms; }
 .ib-tip.bottom { inset-block-start: calc(100% + var(--space-1)); }

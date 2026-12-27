@@ -8,7 +8,7 @@ import Popover from './Popover';
  * onEnter(): Enter בלי פריט נבחר. emptyText: מוצג כשיש טקסט ואין תוצאות.
  */
 export default function Combobox({
-  id: idProp, value, onChange, groups, onSelect, onEnter, placeholder, emptyText, ariaLabel, className = '', inputClassName = 'ui-input',
+  id: idProp, value, onChange, groups, onSelect, onEnter, placeholder, emptyText, ariaLabel, className = '', inputClassName = 'ui-input', disabled = false,
 }) {
   const auto = useId();
   const id = idProp ?? auto;
@@ -19,7 +19,8 @@ export default function Combobox({
   const showList = open && flat.length > 0;
   const showEmpty = open && hasText && flat.length === 0 && !!emptyText;
   const close = () => { setOpen(false); setActive(-1); };
-  const pick = (entry) => { onSelect?.(entry.it, entry.g); close(); };
+  // פריט עם disabled (נושא הסבר בתוכנו) מוצג אבל לא ניתן לבחירה
+  const pick = (entry) => { if (entry.it.disabled) return; onSelect?.(entry.it, entry.g); close(); };
 
   const onKey = (e) => {
     if (e.key === 'ArrowDown' && flat.length) {
@@ -37,7 +38,7 @@ export default function Combobox({
     <Popover open={showList || showEmpty} onClose={close} fit className="ui-listbox"
       panelProps={showList ? { id: `${id}-list`, role: 'listbox', 'aria-label': ariaLabel } : { role: 'status' }}
       anchor={
-        <input id={id} className={`${inputClassName} ${className}`.trim()} role="combobox" autoComplete="off"
+        <input id={id} className={`${inputClassName} ${className}`.trim()} role="combobox" autoComplete="off" disabled={disabled}
           aria-expanded={showList} aria-controls={showList ? `${id}-list` : undefined} aria-autocomplete="list"
           aria-label={ariaLabel} aria-activedescendant={active >= 0 && showList ? `${id}-o${active}` : undefined}
           value={value} placeholder={placeholder}
@@ -52,8 +53,8 @@ export default function Combobox({
             n += 1;
             const i = n;
             return (
-              <div key={it.key} id={`${id}-o${i}`} role="option" aria-selected={i === active}
-                className={`ui-option${i === active ? ' active' : ''}`}
+              <div key={it.key} id={`${id}-o${i}`} role="option" aria-selected={i === active} aria-disabled={it.disabled || undefined}
+                className={`ui-option${i === active ? ' active' : ''}${it.disabled ? ' disabled' : ''}`}
                 onMouseDown={(e) => { e.preventDefault(); pick(flat[i]); }}
                 onMouseMove={() => setActive(i)}>
                 {it.render ? it.render() : it.text}

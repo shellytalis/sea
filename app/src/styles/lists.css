@@ -1,0 +1,32 @@
+/* ===== דף "רשימות" (שלב 12) ===== */
+/* פאנל בצד ה-start ברוחב פאנלי הצד (--drawer-w), המפה בצד ה-end. אין טוקנים חדשים. */
+.workspace.lists { grid-template-columns: var(--drawer-w) minmax(0, 1fr); }
+.workspace.lists > .map-col { min-height: 0; }
+
+.lists-panel { height: 100%; display: flex; flex-direction: column; border-radius: 0; border-block: 0; border-inline-start: 0; min-height: 0; }
+/* גוף הפאנל לא גולל (כדי שחלון הטווח לא ייחתך); רק אזור הטבלה גולל */
+.lists-panel .panel-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; padding: 0; overflow: visible; }
+
+.lists-top { display: grid; gap: var(--space-3); padding: var(--space-4); border-bottom: 1px solid var(--border); }
+.lists-add { display: flex; align-items: center; gap: var(--space-2); }
+.lists-add > :first-child { flex: 1; min-width: 0; }
+.lists-add .ui-input { width: 100%; }
+
+/* שורת הפעולות: רשימה חדשה, שינוי שם, מחיקה | טווח תאריכים */
+.lists-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1); }
+.lists-sep { width: 1px; height: var(--space-5); margin-inline: var(--space-1); background: var(--border); }
+.lists-range { position: relative; }
+/* החלון נפתח מתחת לאייקון, בקצה ה-start שלו, ולכן גדל לכיוון הפנים (ה-end) ולא נחתך בקצה המסך */
+.lists-range .mt-vpop.lists-rangepop { inset-block-end: auto; inset-block-start: calc(100% + var(--space-2)); inset-inline-end: auto; inset-inline-start: 0; max-width: calc(100vw - var(--space-6)); }
+.lists-rangechip { display: inline-flex; align-items: center; gap: var(--space-2); margin-inline-start: var(--space-2); font-size: var(--fs-sm); color: var(--text-primary); }
+.lists-note { margin: 0; font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-secondary); }
+.mt-field-note { margin: var(--space-1) 0 0; font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-secondary); }
+
+.lists-count { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--control-h); padding-inline: var(--space-4); font-size: var(--fs-sm); color: var(--text-secondary); border-bottom: 1px solid var(--border); }
+.lists-removed { color: var(--text-secondary); }
+
+.lists-table-scroll { flex: 1; min-height: 0; overflow: auto; }
+.lists-table { min-width: 640px; }
+.lists-table td { white-space: nowrap; }
+.lists-name { display: inline-flex; align-items: center; gap: var(--space-2); }
+.lists-empty-act { padding: 0 var(--space-4) var(--space-4); }

@@ -18,7 +18,7 @@ import SpecNote from '../ui/SpecNote';
 import { EmptyState } from '../ui/States';
 
 /** שמות דפים בסרגל העליון (לדפים ללא ישות) */
-const TITLES = { '/': 'מפה', '/companies': 'חברות', '/tracking': 'אוניות למעקב', '/od': 'ניתוח מקור–יעד', '/models': 'מודלים', '/ai-models': 'מודלי בינה מלאכותית', '/ports': 'נמלים', '/design': 'מערכת עיצוב' };
+const TITLES = { '/': 'מפה', '/companies': 'חברות', '/lists': 'רשימות', '/tracking': 'אוניות למעקב', '/od': 'ניתוח מקור–יעד', '/models': 'מודלים', '/ai-models': 'מודלי בינה מלאכותית', '/ports': 'נמלים', '/design': 'מערכת עיצוב' };
 
 /** משתמש לדוגמה (נתוני דמה): טקסט סטטי בסרגל העליון */
 const USER_NAME = 'דנה כהן';

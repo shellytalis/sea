@@ -139,7 +139,7 @@ const MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 
  * presets/maxDays/title ניתנים להתאמה: סרגל כלי השיט משתמש בברירות המחדל (עד 30 יום), וניתוח אזור ב-7/30/90 ועד 90 יום.
  * className מוסיף מחלקה לעטיפה (ניתוח אזור: מוצג בתוך הפאנל ולא כ-popover צף).
  */
-export function RangePopover({ range, onApply, onCancel, presets = PRESETS, maxDays = 30, title = 'טווח תאריכים למסלול', className = '' }) {
+export function RangePopover({ range, onApply, onCancel, presets = PRESETS, maxDays = 30, title = 'טווח תאריכים למסלול', className = '', applyLabel = 'החל', blockReason = null }) {
   const now = Date.now();
   const [draft, setDraft] = useState({ from: range.from, to: range.to, preset: range.preset ?? null });
   const [field, setField] = useState('from');
@@ -202,8 +202,10 @@ export function RangePopover({ range, onApply, onCancel, presets = PRESETS, maxD
         </div>
       </div>
       {err && <p className="mt-field-error" role="alert">{err}</p>}
+      {/* blockReason: סיבה חיצונית שבגללה אי אפשר להחיל (למשל דף "רשימות": אין רשימה נבחרת או שהיא ריקה) */}
+      {!err && blockReason && <p className="mt-field-note" role="status">{blockReason}</p>}
       <div className="mt-popfoot">
-        <Button variant="primary" size="sm" disabled={!!err} onClick={() => onApply(draft.preset ? { preset: draft.preset } : { from: draft.from, to: draft.to })}>החל</Button>
+        <Button variant="primary" size="sm" disabled={!!err || !!blockReason} onClick={() => onApply(draft.preset ? { preset: draft.preset } : { from: draft.from, to: draft.to })}>{applyLabel}</Button>
         <Button size="sm" onClick={onCancel}>ביטול</Button>
       </div>
     </div>

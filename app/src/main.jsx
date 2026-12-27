@@ -11,6 +11,7 @@ import "./styles/ui.css";
 import "./styles/entity.css";
 import "./styles/models.css";
 import "./styles/ai-models.css";
+import "./styles/lists.css";
 import "./styles/snapshot.css";
 import "./styles/map-tools.css";
 import "./styles/map-tools-set.css";
@@ -19,10 +20,13 @@ import "./styles/nav.css";
 import "./styles/broadcast-popup.css";
 import App from "./App";
 import { VesselSetProvider } from "./state/vesselSet";
+import { ListsProvider } from "./state/lists";
 createRoot(document.getElementById("root")).render(<StrictMode>
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <VesselSetProvider>
-        <App />
+        <ListsProvider>
+          <App />
+        </ListsProvider>
       </VesselSetProvider>
     </BrowserRouter>
   </StrictMode>);

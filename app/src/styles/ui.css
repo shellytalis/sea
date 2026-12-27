@@ -83,6 +83,8 @@
 .ui-listbox-empty { padding: var(--space-3); color: var(--text-secondary); }
 .ui-option { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-h); padding: 0 var(--space-3); border-radius: var(--radius-sm); cursor: pointer; }
 .ui-option.active { background: var(--accent-bg); }
+.ui-option.disabled { color: var(--text-tertiary); cursor: not-allowed; }
+.ui-option.disabled .ui-hint { margin-inline-start: auto; }
 .ui-option .grow { flex: 1; min-width: 0; }
 
 /* ===== צ'יפים, חומרה, טולטיפ ===== */

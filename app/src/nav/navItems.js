@@ -1,4 +1,4 @@
-import { Map, Building2, ListChecks, Route, Anchor, FlaskConical, BrainCircuit } from 'lucide-react';
+import { Map, Building2, List, ListChecks, Route, Anchor, FlaskConical, BrainCircuit } from 'lucide-react';
 
 /**
  * יעדי תפריט הצד הראשי. group: "core" (ליבה) או "analysis" (ניתוח); קו מפריד בין קבוצות מוצג רק כשכולם גלויים (nav/railLayout.js).
@@ -8,6 +8,7 @@ import { Map, Building2, ListChecks, Route, Anchor, FlaskConical, BrainCircuit }
 export const NAV = [
   { id: 'map', to: '/', icon: Map, label: 'מפה', group: 'core', match: (p) => p === '/' || p.startsWith('/vessels') },
   { id: 'companies', to: '/companies', icon: Building2, label: 'חברות', group: 'core', match: (p) => p.startsWith('/companies') },
+  { id: 'lists', to: '/lists', icon: List, label: 'רשימות', group: 'core', match: (p) => p.startsWith('/lists') },
   { id: 'ports', to: '/ports', icon: Anchor, label: 'נמלים', group: 'core', match: (p) => p.startsWith('/ports') },
   { id: 'tracking', to: '/tracking', icon: ListChecks, label: 'מעקב', group: 'analysis', match: (p) => p.startsWith('/tracking') },
   { id: 'od', to: '/od', icon: Route, label: 'ניתוח', group: 'analysis', match: (p) => p.startsWith('/od') },

@@ -1,62 +1,123 @@
-// מודל הרשימות (שלב 12): פונקציות טהורות על מצב { name, ids }[]. ה-store (state/lists.jsx) רק עוטף אותן.
-// כל פעולה מחזירה { lists, ok, error? }; פעולה שנחסמת מחזירה את המצב כמות שהוא.
+// מודל התיקיות והרשימות (שלבים 12 ו-12ב): פונקציות טהורות על מצב { folders: [{id,name}], lists: [{id,folderId,name,ids}] }.
+// תיקיות שטוחות (הצעה), רשימה שייכת לתיקייה אחת, כלי יכול להיות בכמה רשימות. כל פעולה מחזירה { state, ok, error?, id? };
+// פעולה שנחסמת מחזירה את אותו מצב.
 
 export const NAME_MAX = 40;
 
-/** שם רשימה אחרי ניקוי רווחים בקצוות */
+/** שם אחרי ניקוי רווחים בקצוות */
 export const normalizeName = (raw) => String(raw ?? '').trim();
 
-/**
- * מחזיר הודעת שגיאה, או null אם השם תקין: 1 עד 40 תווים (אחרי הסרת רווחים בקצוות) וייחודי.
- * except: השם הנוכחי בשינוי שם (לא נחשב כפילות של עצמו).
- */
-export function validateListName(raw, names, except = null) {
+function checkName(raw, taken, noun) {
   const n = normalizeName(raw);
-  if (!n) return 'יש להזין שם לרשימה';
+  if (!n) return `יש להזין שם ל${noun}`;
   if (n.length > NAME_MAX) return `השם ארוך מדי. עד ${NAME_MAX} תווים`;
   const lower = n.toLowerCase();
-  if (names.some((x) => x !== except && x.toLowerCase() === lower)) return 'כבר קיימת רשימה בשם הזה';
+  if (taken.some((x) => x.toLowerCase() === lower)) return noun === 'תיקייה' ? 'כבר קיימת תיקייה בשם הזה' : 'כבר קיימת רשימה בשם הזה בתיקייה';
   return null;
 }
 
-/** זריעה מנתוני הדמה: לכל שם ברשימת השמות, הכלים ששייכים אליה לפי vessel.lists (בסדר הכלים) */
-export function seedLists(names, vessels) {
-  return names.map((name) => ({ name, ids: vessels.filter((v) => v.lists?.includes(name)).map((v) => v.id) }));
+/** שם תיקייה: 1–40 תווים, ייחודי. exceptId: התיקייה עצמה בשינוי שם */
+export const validateFolderName = (raw, folders, exceptId = null) =>
+  checkName(raw, folders.filter((f) => f.id !== exceptId).map((f) => f.name), 'תיקייה');
+
+/** שם רשימה: 1–40 תווים, ייחודי בתוך התיקייה */
+export const validateListName = (raw, lists, folderId, exceptId = null) =>
+  checkName(raw, lists.filter((l) => l.folderId === folderId && l.id !== exceptId).map((l) => l.name), 'רשימה');
+
+/** זריעה: seed = [{ id, name, lists: [{ id, name }] }]; הכלים לפי vessel.lists (שם הרשימה) */
+export function seedState(seed, vessels) {
+  const folders = seed.map((f) => ({ id: f.id, name: f.name }));
+  const lists = seed.flatMap((f) => f.lists.map((l) => ({ id: l.id, folderId: f.id, name: l.name, ids: vessels.filter((v) => v.lists?.includes(l.name)).map((v) => v.id) })));
+  return { folders, lists };
 }
 
-const blocked = (lists, error) => ({ lists, ok: false, error });
+let seq = 0;
+export const newId = (prefix) => `${prefix}${Date.now().toString(36)}${(seq++).toString(36)}`;
 
-export function createList(lists, raw) {
-  const error = validateListName(raw, lists.map((l) => l.name));
-  if (error) return blocked(lists, error);
-  const name = normalizeName(raw);
-  return { lists: [...lists, { name, ids: [] }], ok: true, name };
+const blocked = (state, error) => ({ state, ok: false, error });
+
+export function createFolder(state, raw, id = newId('f')) {
+  const error = validateFolderName(raw, state.folders);
+  if (error) return blocked(state, error);
+  return { state: { ...state, folders: [...state.folders, { id, name: normalizeName(raw) }] }, ok: true, id };
 }
 
-export function renameList(lists, from, raw) {
-  if (!lists.some((l) => l.name === from)) return blocked(lists, 'הרשימה לא נמצאה');
-  const error = validateListName(raw, lists.map((l) => l.name), from);
-  if (error) return blocked(lists, error);
-  const name = normalizeName(raw);
-  return { lists: lists.map((l) => (l.name === from ? { ...l, name } : l)), ok: true, name };
+export function renameFolder(state, id, raw) {
+  if (!state.folders.some((f) => f.id === id)) return blocked(state, 'התיקייה לא נמצאה');
+  const error = validateFolderName(raw, state.folders, id);
+  if (error) return blocked(state, error);
+  return { state: { ...state, folders: state.folders.map((f) => (f.id === id ? { ...f, name: normalizeName(raw) } : f)) }, ok: true, id };
 }
 
-/** מחיקת רשימה: הכלים עצמם לא נמחקים (הם לא שייכים לרשימה) */
-export function deleteList(lists, name) {
-  if (!lists.some((l) => l.name === name)) return blocked(lists, 'הרשימה לא נמצאה');
-  return { lists: lists.filter((l) => l.name !== name), ok: true };
+/** מחיקת תיקייה מוחקת גם את הרשימות שבה (הכלים עצמם לא נמחקים). removedLists: כמה רשימות נמחקו */
+export function deleteFolder(state, id) {
+  if (!state.folders.some((f) => f.id === id)) return blocked(state, 'התיקייה לא נמצאה');
+  const removedLists = state.lists.filter((l) => l.folderId === id).length;
+  return { state: { folders: state.folders.filter((f) => f.id !== id), lists: state.lists.filter((l) => l.folderId !== id) }, ok: true, removedLists };
 }
 
-/** הוספת כלי: בתוך רשימה אחת הוא מופיע פעם אחת (הוספה כפולה נחסמת); כלי יכול להיות בכמה רשימות */
-export function addToList(lists, name, vesselId) {
-  const l = lists.find((x) => x.name === name);
-  if (!l) return blocked(lists, 'הרשימה לא נמצאה');
-  if (l.ids.includes(vesselId)) return blocked(lists, 'הכלי כבר קיים ברשימה');
-  return { lists: lists.map((x) => (x === l ? { ...x, ids: [...x.ids, vesselId] } : x)), ok: true };
+export function createList(state, folderId, raw, id = newId('l')) {
+  if (!state.folders.some((f) => f.id === folderId)) return blocked(state, 'התיקייה לא נמצאה');
+  const error = validateListName(raw, state.lists, folderId);
+  if (error) return blocked(state, error);
+  return { state: { ...state, lists: [...state.lists, { id, folderId, name: normalizeName(raw), ids: [] }] }, ok: true, id };
 }
 
-export function removeFromList(lists, name, vesselId) {
-  const l = lists.find((x) => x.name === name);
-  if (!l || !l.ids.includes(vesselId)) return blocked(lists, 'הכלי לא נמצא ברשימה');
-  return { lists: lists.map((x) => (x === l ? { ...x, ids: x.ids.filter((i) => i !== vesselId) } : x)), ok: true };
+export function renameList(state, id, raw) {
+  const l = state.lists.find((x) => x.id === id);
+  if (!l) return blocked(state, 'הרשימה לא נמצאה');
+  const error = validateListName(raw, state.lists, l.folderId, id);
+  if (error) return blocked(state, error);
+  return { state: { ...state, lists: state.lists.map((x) => (x.id === id ? { ...x, name: normalizeName(raw) } : x)) }, ok: true, id };
+}
+
+export function deleteList(state, id) {
+  if (!state.lists.some((l) => l.id === id)) return blocked(state, 'הרשימה לא נמצאה');
+  return { state: { ...state, lists: state.lists.filter((l) => l.id !== id) }, ok: true };
+}
+
+/** הוספת כלי: בתוך רשימה אחת הוא מופיע פעם אחת (הוספה כפולה נחסמת) */
+export function addToList(state, id, vesselId) {
+  const l = state.lists.find((x) => x.id === id);
+  if (!l) return blocked(state, 'הרשימה לא נמצאה');
+  if (l.ids.includes(vesselId)) return blocked(state, 'הכלי כבר קיים ברשימה');
+  return { state: { ...state, lists: state.lists.map((x) => (x === l ? { ...x, ids: [...x.ids, vesselId] } : x)) }, ok: true };
+}
+
+export function removeFromList(state, id, vesselId) {
+  const l = state.lists.find((x) => x.id === id);
+  if (!l || !l.ids.includes(vesselId)) return blocked(state, 'הכלי לא נמצא ברשימה');
+  return { state: { ...state, lists: state.lists.map((x) => (x === l ? { ...x, ids: x.ids.filter((i) => i !== vesselId) } : x)) }, ok: true };
+}
+
+// ===== שאילתות =====
+const byName = (a, b) => a.name.localeCompare(b.name, 'he');
+export const sortedFolders = (state) => [...state.folders].sort(byName);
+export const listsOf = (state, folderId) => state.lists.filter((l) => l.folderId === folderId);
+export const folderOf = (state, listId) => {
+  const l = state.lists.find((x) => x.id === listId);
+  return l ? state.folders.find((f) => f.id === l.folderId) ?? null : null;
+};
+const uniq = (ids) => [...new Set(ids)];
+/** כלי הרשימות של תיקייה (בלי כפילויות); folderId=null: כל הרשימות */
+export const vesselIdsOf = (state, folderId = null) => uniq(state.lists.filter((l) => folderId == null || l.folderId === folderId).flatMap((l) => l.ids));
+export const folderStats = (state, folderId) => ({ lists: listsOf(state, folderId).length, vessels: vesselIdsOf(state, folderId).length });
+
+/**
+ * חיפוש מקובץ ברמה 1 (לפחות 2 תווים, אחרת null): תיקיות לפי שם; רשימות לפי שם (עם התיקייה); כלים לפי שם, IMO או MMSI
+ * (עם הרשימות שהם נמצאים בהן, בסדר המצב; הראשונה היא זו שנפתחת). vessels: כל הכלים שאפשר למצוא.
+ */
+export function searchAll(state, raw, vessels, limit = 8) {
+  const q = normalizeName(raw).toLowerCase();
+  if (q.length < 2) return null;
+  const folders = sortedFolders(state).filter((f) => f.name.toLowerCase().includes(q));
+  const lists = state.lists.filter((l) => l.name.toLowerCase().includes(q))
+    .map((list) => ({ list, folder: state.folders.find((f) => f.id === list.folderId) })).filter((x) => x.folder)
+    .sort((a, b) => byName(a.list, b.list));
+  const found = vessels.filter((v) => v.name.toLowerCase().includes(q) || v.imo.includes(q) || v.mmsi.includes(q));
+  const hits = found.map((vessel) => ({
+    vessel,
+    lists: state.lists.filter((l) => l.ids.includes(vessel.id)).map((list) => ({ list, folder: state.folders.find((f) => f.id === list.folderId) })),
+  })).filter((h) => h.lists.length > 0).slice(0, limit);
+  return { folders, lists, vessels: hits, empty: !folders.length && !lists.length && !hits.length };
 }

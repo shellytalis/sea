@@ -1,32 +1,38 @@
 import { createContext, useContext, useMemo, useRef, useState } from 'react';
-import { EXTRA_VESSELS, LISTS, VESSELS } from '../data/vessels';
-import { addToList, createList, deleteList, removeFromList, renameList, seedLists } from '../lists/model';
+import { FOLDER_SEED } from '../data/lists';
+import { EXTRA_VESSELS, VESSELS } from '../data/vessels';
+import { addToList, createFolder, createList, deleteFolder, deleteList, removeFromList, renameFolder, renameList, seedState } from '../lists/model';
 
 /**
- * רשימות כלי שיט (שלב 12): state ברמת האפליקציה, בזיכרון בלבד (כמו "הוסף לרשימה" היום; לא נשמר ברענון).
- * נזרע מ-LISTS ו-vessel.lists. הפעולות מחזירות { ok, error?, name? }; הלוגיקה עצמה ב-lists/model.js (טהורה, עם בדיקות).
+ * תיקיות ורשימות כלי שיט (שלבים 12 ו-12ב): state ברמת האפליקציה, בזיכרון בלבד (לא נשמר ברענון).
+ * נזרע מ-data/lists.js ומ-vessel.lists. הפעולות מחזירות { ok, error?, id? }; הלוגיקה עצמה ב-lists/model.js (טהורה, עם בדיקות).
  */
 const Ctx = createContext(null);
 
 export function ListsProvider({ children }) {
-  const [lists, setLists] = useState(() => seedLists(LISTS, [...VESSELS, ...EXTRA_VESSELS]));
-  const ref = useRef(lists);
+  const [state, setState] = useState(() => seedState(FOLDER_SEED, [...VESSELS, ...EXTRA_VESSELS]));
+  const ref = useRef(state);
   const api = useMemo(() => {
     // המצב העדכני נקרא מ-ref, כדי שהתוצאה (ok/error) תהיה זמינה מיד למי שקרא
     const run = (fn) => {
       const r = fn(ref.current);
-      if (r.ok) { ref.current = r.lists; setLists(r.lists); }
+      if (r.ok) { ref.current = r.state; setState(r.state); }
       return r;
     };
     return {
-      lists,
-      create: (name) => run((l) => createList(l, name)),
-      rename: (from, to) => run((l) => renameList(l, from, to)),
-      remove: (name) => run((l) => deleteList(l, name)),
-      addVessel: (name, id) => run((l) => addToList(l, name, id)),
-      removeVessel: (name, id) => run((l) => removeFromList(l, name, id)),
+      state,
+      folders: state.folders,
+      lists: state.lists,
+      createFolder: (name) => run((s) => createFolder(s, name)),
+      renameFolder: (id, name) => run((s) => renameFolder(s, id, name)),
+      deleteFolder: (id) => run((s) => deleteFolder(s, id)),
+      createList: (folderId, name) => run((s) => createList(s, folderId, name)),
+      renameList: (id, name) => run((s) => renameList(s, id, name)),
+      deleteList: (id) => run((s) => deleteList(s, id)),
+      addVessel: (id, vesselId) => run((s) => addToList(s, id, vesselId)),
+      removeVessel: (id, vesselId) => run((s) => removeFromList(s, id, vesselId)),
     };
-  }, [lists]);
+  }, [state]);
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }
 

@@ -353,3 +353,5 @@
 .rel-sep { color: var(--text-tertiary); }
 .rel-count { display: inline-block; margin-inline-start: var(--space-1); padding: 0 var(--space-1); border-radius: var(--radius-sm); background: var(--fill-ghost-hover); color: var(--text-secondary); font-family: var(--mono); font-size: var(--fs-xs); line-height: var(--lh-xs); font-variant-numeric: tabular-nums; font-weight: 400; }
 .rel-filter { padding: var(--space-3) var(--space-4); max-width: 320px; }
+.ui-check-group + .ui-check-group { margin-top: var(--space-2); }
+.ui-check-group-label { padding-block: var(--space-1); font-size: var(--fs-xs); line-height: var(--lh-xs); font-weight: 600; color: var(--text-tertiary); }

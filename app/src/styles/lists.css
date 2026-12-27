@@ -30,3 +30,27 @@
 .lists-table td { white-space: nowrap; }
 .lists-name { display: inline-flex; align-items: center; gap: var(--space-2); }
 .lists-empty-act { padding: 0 var(--space-4) var(--space-4); }
+
+/* ===== היררכיה (שלב 12ב): חיפוש, תיקיות ורשימות ===== */
+.lists-search { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--border); }
+.lists-search .ai-search { width: 100%; }
+.lists-scroll { flex: 1; min-height: 0; overflow: auto; }
+.lists-bar { display: flex; padding: var(--space-3) var(--space-4); }
+.lists-ul { border-top: 1px solid var(--border); }
+.lists-group { margin: 0; padding: var(--space-3) var(--space-4) var(--space-2); font-size: var(--fs-xs); line-height: var(--lh-xs); font-weight: 600; color: var(--text-tertiary); }
+.lists-li { position: relative; }
+.lists-row { width: 100%; display: flex; align-items: center; gap: var(--space-3); min-height: var(--row-h); padding: var(--space-2); padding-inline: var(--space-4) var(--space-6); text-align: start; background: none; border: 0; color: var(--text-primary); font-size: var(--fs-md); }
+.lists-row:hover { background: var(--surface-raised); }
+.lists-row-icon { flex: none; color: var(--text-secondary); }
+.lists-row-text { flex: 1; min-width: 0; display: grid; }
+.lists-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.lists-row-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-secondary); }
+.lists-row-meta { flex: none; font-size: var(--fs-sm); color: var(--text-secondary); white-space: nowrap; }
+.lists-row-go { position: absolute; inset-inline-end: var(--space-3); inset-block-start: 50%; transform: translateY(-50%); color: var(--text-secondary); }
+/* פעולות השורה (שינוי שם, מחיקה): מוסתרות עד ריחוף או פוקוס, ויושבות ליד החץ */
+.lists-row-actions { position: absolute; inset-inline-end: var(--space-7); inset-block-start: 50%; transform: translateY(-50%); display: flex; gap: var(--space-1); opacity: 0; }
+.lists-li:hover .lists-row-actions, .lists-li:focus-within .lists-row-actions { opacity: 1; }
+.lists-li:hover .lists-row-meta, .lists-li:focus-within .lists-row-meta { visibility: hidden; }
+/* כותרת הנתיב: הפריט האחרון מקבל פוקוס תוכנתי בלי מסגרת */
+.ai-crumb.current:focus { outline: none; }
+.ai-crumb.current:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

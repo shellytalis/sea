@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CalendarRange, ChevronLeft, ChevronRight, Folder, List as ListIcon, Pencil, Plus, X } from 'lucide-react';
+import { CalendarRange, Check, ChevronLeft, Folder, List as ListIcon, Pencil, Plus, Ship, Trash2, X } from 'lucide-react';
 import MapView from '../components/MapView';
 import { RangePopover } from '../components/map-tools/Toolbars';
 import { EXTRA_VESSELS, VESSELS, getVessel } from '../data/vessels';
@@ -17,11 +17,10 @@ import useMarkers from '../map/useMarkers';
 import { useLists } from '../state/lists';
 import Button from '../ui/Button';
 import Chip from '../ui/Chip';
-import Combobox from '../ui/Combobox';
 import Dialog from '../ui/Dialog';
 import IconButton from '../ui/IconButton';
 import { Ltr, Mono, Num } from '../ui/Ltr';
-import Panel from '../ui/Panel';
+import Popover from '../ui/Popover';
 import SearchField from '../ui/SearchField';
 import SpecNote from '../ui/SpecNote';
 import { EmptyState } from '../ui/States';
@@ -38,7 +37,6 @@ import { mapRisk } from '../ui/severity';
 
 const ALL_VESSELS = [...VESSELS, ...EXTRA_VESSELS];
 const MAX_RESULTS = 8;
-const NO_DATA = 'אין נתון';
 const SORT_COLS = [
   { id: 'name', sort: (r) => r.vessel.name },
   { id: 'imo', sort: (r) => r.vessel.imo },
@@ -84,15 +82,15 @@ function Row({ icon: Icon, name, meta, dataKey, onOpen, onRename, onDelete, kind
         <Icon size={16} aria-hidden="true" className="lists-row-icon" />
         <span className="lists-row-text">
           <span className="lists-row-name" title={name}>{name}</span>
-          {sub && <span className="lists-row-sub" title={sub}>{sub}</span>}
+          {sub && <span className="lists-row-sub" title={typeof sub === 'string' ? sub : undefined}>{sub}</span>}
         </span>
-        <span className="lists-row-meta">{meta}</span>
+        {meta && <span className="lists-row-meta">{meta}</span>}
         <ChevronLeft size={16} aria-hidden="true" className="lists-row-go" />
       </button>
       {(onRename || onDelete) && (
         <div className="lists-row-actions">
-          {onRename && <Button variant="icon" size="sm" aria-label={`שינוי שם ${kind} ${name}`} onClick={onRename}><Pencil size={16} aria-hidden="true" /></Button>}
-          {onDelete && <Button variant="icon" size="sm" aria-label={`מחיקת ${kind} ${name}`} onClick={onDelete}><X size={16} aria-hidden="true" /></Button>}
+          {onRename && <Button variant="icon" size="sm" aria-label={`שינוי שם ${kind} ${name}`} title="שינוי שם" onClick={onRename}><Pencil size={16} aria-hidden="true" /></Button>}
+          {onDelete && <Button variant="icon" size="sm" aria-label={`מחיקת ${kind} ${name}`} title="מחיקה" onClick={onDelete}><Trash2 size={16} aria-hidden="true" /></Button>}
         </div>
       )}
     </li>
@@ -100,128 +98,153 @@ function Row({ icon: Icon, name, meta, dataKey, onOpen, onRename, onDelete, kind
 }
 
 const countText = (n, one, many) => <><Num>{n}</Num> {n === 1 ? one : many}</>;
-const folderMeta = (s) => <>{countText(s.lists, 'רשימה', 'רשימות')} · {countText(s.vessels, 'כלי', 'כלים')}</>;
+const folderSub = (s) => <>{countText(s.lists, 'רשימה', 'רשימות')} · {countText(s.vessels, 'כלי', 'כלים')}</>;
 
-/** רמה 1: חיפוש ותיקיות. עם חיפוש (2 תווים ומעלה): תוצאות מקובצות תיקיות / רשימות / כלים */
-function Level1({ store, q, clearQ, patch, openFolder, openList, openVessel, ask }) {
+/** שלד משותף לשלוש הרמות: נתיב (2-3), שורת חיפוש עם + בקצה, שורת ספירה עם פעולות, ותוכן שגולל לבדו */
+function Skeleton({ crumbs, search, plus, count, actions, extra, children }) {
+  return (
+    <>
+      {crumbs}
+      <div className="lists-searchrow">
+        {search}
+        {plus}
+      </div>
+      <div className="lists-count">
+        <span className="lists-count-text">{count}</span>
+        {actions && <div className="lists-actions" role="toolbar" aria-label="פעולות">{actions}</div>}
+      </div>
+      {extra}
+      <div className="lists-scroll">{children}</div>
+    </>
+  );
+}
+
+/** תוצאות חיפוש כלליות (רמות 1 ו-2): מקובצות לתיקיות / רשימות / כלים, כל אחת עם ספירה */
+function Results({ found, state, clearQ, openFolder, openList, openVessel }) {
+  if (found.empty) {
+    return <EmptyState title="לא נמצאו תיקיות, רשימות או כלים"><span>נסה מילה אחרת, או <Button variant="text" size="sm" onClick={clearQ}>הסר את החיפוש</Button>.</span></EmptyState>;
+  }
+  const group = (key, title, n, items) => n > 0 && (
+    <section aria-label={title}><h3 className="lists-group">{title} · <Num>{n}</Num></h3>
+      <ul className="ai-list lists-ul" aria-label={`${title} שנמצאו`}>{items}</ul>
+    </section>
+  );
+  return (
+    <>
+      {group('f', 'תיקיות', found.folders.length, found.folders.map((f) => <Row key={f.id} icon={Folder} kind="תיקייה" name={f.name} dataKey={f.id} sub={folderSub(folderStats(state, f.id))} onOpen={() => openFolder(f.id)} />))}
+      {group('l', 'רשימות', found.lists.length, found.lists.map(({ list, folder }) => <Row key={list.id} icon={ListIcon} kind="רשימה" name={list.name} sub={`תיקייה: ${folder.name}`} dataKey={list.id} meta={countText(list.ids.length, 'כלי', 'כלים')} onOpen={() => openList(list.id)} />))}
+      {group('v', 'כלים', found.vessels.length, found.vessels.map(({ vessel, lists }) => <Row key={vessel.id} icon={Ship} kind="כלי" name={vessel.name} sub={`ברשימות: ${lists.map((x) => x.list.name).join(', ')}`} dataKey={vessel.id} onOpen={() => openVessel(vessel.id, lists[0].list.id)} />))}
+    </>
+  );
+}
+const resultCount = (f) => f.folders.length + f.lists.length + f.vessels.length;
+
+/** רמה 1: תיקיות. עם חיפוש (2 תווים ומעלה): תוצאות מקובצות */
+function Level1({ store, q, clearQ, patch, openFolder, openList, openVessel, ask, crumbs }) {
   const { state, folders } = store;
   const found = useMemo(() => searchAll(state, q, ALL_VESSELS, MAX_RESULTS), [state, q]);
   const sorted = sortedFolders(state);
-  const listMeta = (l) => countText(l.ids.length, 'כלי', 'כלים');
   return (
-    <>
-      <div className="lists-search">
-        <SearchField key="l1" value={q} onChange={(v) => patch({ q: v })} label="חיפוש תיקייה, רשימה או כלי" placeholder="חיפוש תיקייה, רשימה או כלי (שם, IMO, MMSI)" className="ai-search" />
-      </div>
-      <div className="lists-scroll">
-        {found ? (
-          found.empty ? (
-            <EmptyState title="לא נמצאו תיקיות, רשימות או כלים"><span>נסה מילה אחרת, או <Button variant="text" size="sm" onClick={clearQ}>הסר את החיפוש</Button>.</span></EmptyState>
-          ) : (
-            <>
-              {found.folders.length > 0 && (
-                <section aria-label="תיקיות"><h3 className="lists-group">תיקיות</h3>
-                  <ul className="ai-list lists-ul" aria-label="תיקיות שנמצאו">
-                    {found.folders.map((f) => <Row key={f.id} icon={Folder} kind="תיקייה" name={f.name} dataKey={f.id} meta={folderMeta(folderStats(state, f.id))} onOpen={() => openFolder(f.id)} />)}
-                  </ul>
-                </section>
-              )}
-              {found.lists.length > 0 && (
-                <section aria-label="רשימות"><h3 className="lists-group">רשימות</h3>
-                  <ul className="ai-list lists-ul" aria-label="רשימות שנמצאו">
-                    {found.lists.map(({ list, folder }) => <Row key={list.id} icon={ListIcon} kind="רשימה" name={list.name} sub={`תיקייה: ${folder.name}`} dataKey={list.id} meta={listMeta(list)} onOpen={() => openList(list.id)} />)}
-                  </ul>
-                </section>
-              )}
-              {found.vessels.length > 0 && (
-                <section aria-label="כלים"><h3 className="lists-group">כלים</h3>
-                  <ul className="ai-list lists-ul" aria-label="כלים שנמצאו">
-                    {found.vessels.map(({ vessel, lists }) => <Row key={vessel.id} icon={ListIcon} kind="כלי" name={vessel.name} sub={`ברשימות: ${lists.map((x) => x.list.name).join(', ')}`} dataKey={vessel.id} meta={<Mono>{vessel.imo}</Mono>} onOpen={() => openVessel(vessel.id, lists[0].list.id)} />)}
-                  </ul>
-                </section>
-              )}
-            </>
-          )
-        ) : folders.length === 0 ? (
-          <>
-            <EmptyState title="אין תיקיות עדיין"><span>צור תיקייה כדי לארגן בה רשימות של כלים.</span></EmptyState>
-            <div className="lists-empty-act"><Button variant="primary" icon={<Plus size={16} aria-hidden="true" />} onClick={() => ask({ type: 'folder-new' })}>תיקייה חדשה</Button></div>
-          </>
-        ) : (
-          <>
-            <div className="lists-bar">
-              <Button size="sm" icon={<Plus size={16} aria-hidden="true" />} onClick={() => ask({ type: 'folder-new' })}>תיקייה חדשה</Button>
-            </div>
-            <ul className="ai-list lists-ul" aria-label="תיקיות">
-              {sorted.map((f) => <Row key={f.id} icon={Folder} kind="תיקייה" name={f.name} dataKey={f.id} meta={folderMeta(folderStats(state, f.id))} onOpen={() => openFolder(f.id)}
-                onRename={() => ask({ type: 'folder-rename', id: f.id })} onDelete={() => ask({ type: 'folder-delete', id: f.id })} />)}
-            </ul>
-          </>
-        )}
-      </div>
-    </>
+    <Skeleton crumbs={crumbs}
+      search={<SearchField key="l1" value={q} onChange={(v) => patch({ q: v })} label="חיפוש תיקייה, רשימה או כלי" placeholder="חיפוש תיקייה, רשימה או כלי" className="ai-search" />}
+      plus={<IconButton icon={Plus} label="תיקייה חדשה" onClick={() => ask({ type: 'folder-new' })} />}
+      count={found ? <><Num>{resultCount(found)}</Num> תוצאות</> : countText(folders.length, 'תיקייה', 'תיקיות')}>
+      {found ? <Results found={found} state={state} clearQ={clearQ} openFolder={openFolder} openList={openList} openVessel={openVessel} /> : folders.length === 0 ? (
+        <EmptyState title="אין תיקיות עדיין"><span>לחץ על + כדי ליצור תיקייה לארגון רשימות של כלים.</span></EmptyState>
+      ) : (
+        <ul className="ai-list lists-ul" aria-label="תיקיות">
+          {sorted.map((f) => <Row key={f.id} icon={Folder} kind="תיקייה" name={f.name} dataKey={f.id} sub={folderSub(folderStats(state, f.id))} onOpen={() => openFolder(f.id)}
+            onRename={() => ask({ type: 'folder-rename', id: f.id })} onDelete={() => ask({ type: 'folder-delete', id: f.id })} />)}
+        </ul>
+      )}
+    </Skeleton>
   );
 }
 
-/** רמה 2: רשימות בתיקייה, עם סינון לפי שם */
-function Level2({ store, folder, q, clearQ, patch, openList, ask }) {
-  const all = listsOf(store.state, folder.id);
-  const s = lower(q.trim());
-  const shown = all.filter((l) => !s || lower(l.name).includes(s)).sort((a, b) => a.name.localeCompare(b.name, 'he'));
+/** רמה 2: רשימות בתיקייה. החיפוש כללי (כמו ברמה 1) */
+function Level2({ store, folder, q, clearQ, patch, openFolder, openList, openVessel, ask, crumbs }) {
+  const { state } = store;
+  const all = listsOf(state, folder.id).slice().sort((a, b) => a.name.localeCompare(b.name, 'he'));
+  const found = useMemo(() => searchAll(state, q, ALL_VESSELS, MAX_RESULTS), [state, q]);
   return (
-    <>
-      <div className="lists-search">
-        <SearchField key={`l2-${folder.id}`} value={q} onChange={(v) => patch({ q: v })} label="סינון רשימות בתיקייה" placeholder="סינון רשימות לפי שם" className="ai-search" />
-      </div>
-      <div className="lists-scroll">
-        <div className="lists-bar">
-          <Button size="sm" icon={<Plus size={16} aria-hidden="true" />} onClick={() => ask({ type: 'list-new' })}>רשימה חדשה</Button>
-        </div>
-        {all.length === 0 ? (
-          <EmptyState title="אין רשימות בתיקייה"><span>צור רשימה כדי להוסיף אליה כלים.</span></EmptyState>
-        ) : shown.length === 0 ? (
-          <EmptyState title="לא נמצאו רשימות"><span>נסה שם אחר, או <Button variant="text" size="sm" onClick={clearQ}>הסר את הסינון</Button>.</span></EmptyState>
-        ) : (
-          <ul className="ai-list lists-ul" aria-label={`רשימות בתיקייה ${folder.name}`}>
-            {shown.map((l) => <Row key={l.id} icon={ListIcon} kind="רשימה" name={l.name} dataKey={l.id} meta={countText(l.ids.length, 'כלי', 'כלים')} onOpen={() => openList(l.id)}
-              onRename={() => ask({ type: 'list-rename', id: l.id })} onDelete={() => ask({ type: 'list-delete', id: l.id })} />)}
-          </ul>
-        )}
-      </div>
-    </>
+    <Skeleton crumbs={crumbs}
+      search={<SearchField key={`l2-${folder.id}`} value={q} onChange={(v) => patch({ q: v })} label="חיפוש תיקייה, רשימה או כלי" placeholder="חיפוש תיקייה, רשימה או כלי" className="ai-search" />}
+      plus={<IconButton icon={Plus} label="רשימה חדשה" onClick={() => ask({ type: 'list-new' })} />}
+      count={found ? <><Num>{resultCount(found)}</Num> תוצאות</> : countText(all.length, 'רשימה', 'רשימות')}
+      actions={found ? null : <>
+        <IconButton icon={Pencil} label="שינוי שם התיקייה" onClick={() => ask({ type: 'folder-rename', id: folder.id })} />
+        <IconButton icon={Trash2} label="מחיקת התיקייה" onClick={() => ask({ type: 'folder-delete', id: folder.id })} />
+      </>}>
+      {found ? <Results found={found} state={state} clearQ={clearQ} openFolder={openFolder} openList={openList} openVessel={openVessel} /> : all.length === 0 ? (
+        <EmptyState title="אין רשימות בתיקייה"><span>לחץ על + כדי ליצור רשימה ולהוסיף אליה כלים.</span></EmptyState>
+      ) : (
+        <ul className="ai-list lists-ul" aria-label={`רשימות בתיקייה ${folder.name}`}>
+          {all.map((l) => <Row key={l.id} icon={ListIcon} kind="רשימה" name={l.name} dataKey={l.id} meta={countText(l.ids.length, 'כלי', 'כלים')} onOpen={() => openList(l.id)}
+            onRename={() => ask({ type: 'list-rename', id: l.id })} onDelete={() => ask({ type: 'list-delete', id: l.id })} />)}
+        </ul>
+      )}
+    </Skeleton>
   );
 }
 
-/** רמה 3: טבלת הכלים של הרשימה (כמו בשלב 12), בלי בורר הרשימה */
-function Level3({ store, list, vessels, q, sort, selId, shown, plan, draftRange, setDraftRange, patch, ask, focusVessel, onRemoved, removedMsg }) {
-  const [pop, setPop] = useState(false);
+/** חלון הוספת כלי (רמה 3): לחיצה על תוצאה מוסיפה מיד והחלון נשאר פתוח */
+function AddVesselPop({ list, store }) {
+  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [pick, setPick] = useState(null);
+  const [active, setActive] = useState(0);
+  const [added, setAdded] = useState([]);
+  const [msg, setMsg] = useState('');
+  const btn = useRef(null);
+  const listId = useId();
+  const qq = lower(query.trim());
+  const results = useMemo(() => (qq ? ALL_VESSELS.filter((v) => lower(v.name).includes(qq) || v.imo.includes(qq) || v.mmsi.includes(qq)).slice(0, MAX_RESULTS) : []), [qq]);
+  const close = useCallback(() => { setOpen(false); setQuery(''); setAdded([]); setMsg(''); btn.current?.focus(); }, []);
+  const add = (v) => {
+    if (list.ids.includes(v.id)) return;
+    if (store.addVessel(list.id, v.id).ok) { setAdded((a) => [...a, v.id]); setMsg(`${v.name} נוסף לרשימה`); }
+  };
+  const onKey = (e) => {
+    if (!results.length) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive((i) => (i + 1) % results.length); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((i) => (i - 1 + results.length) % results.length); }
+    else if (e.key === 'Enter') { e.preventDefault(); add(results[Math.min(active, results.length - 1)]); }
+  };
+  const anchor = <IconButton icon={Plus} label="הוספת כלי" buttonRef={btn} aria-haspopup="dialog" aria-expanded={open} onClick={() => (open ? close() : setOpen(true))} />;
+  return (
+    <Popover open={open} onClose={close} anchor={anchor} align="end" className="lists-addpop" panelProps={{ role: 'dialog', 'aria-label': 'הוספת כלי לרשימה' }}>
+      <input type="search" className="ui-input" autoFocus autoComplete="off" aria-label="חיפוש כלי להוספה" placeholder="שם כלי, IMO או MMSI" value={query}
+        role="combobox" aria-expanded="true" aria-controls={listId} aria-activedescendant={results.length ? `${listId}-${active}` : undefined}
+        onChange={(e) => { setQuery(e.target.value); setActive(0); }} onKeyDown={onKey} />
+      {!qq ? <p className="lists-addhint">הקלד שם, IMO או MMSI</p> : results.length === 0 ? <p className="lists-addhint">לא נמצאו כלים</p> : (
+        <ul className="lists-addlist" id={listId} role="listbox" aria-label="תוצאות">
+          {results.map((v, i) => {
+            const has = list.ids.includes(v.id);
+            const just = added.includes(v.id);
+            return (
+              <li key={v.id} id={`${listId}-${i}`} role="option" aria-selected={i === active} aria-disabled={has || undefined} data-vessel={v.id}
+                className={`lists-addopt${i === active ? ' active' : ''}${has ? ' disabled' : ''}`} onMouseDown={(e) => e.preventDefault()} onClick={() => add(v)}>
+                <span className="lists-addname"><Ltr>{v.name}</Ltr></span>
+                <Mono className="sec">{v.imo}</Mono>
+                <span className="sec lists-addflag">{v.flag}</span>
+                {has && <span className="lists-addstate">{just ? <><Check size={16} aria-hidden="true" /> נוסף לרשימה</> : 'כבר ברשימה'}</span>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <span className="sr-only" role="status">{msg}</span>
+    </Popover>
+  );
+}
+
+/** רמה 3: טבלת הכלים של הרשימה, בעמודות שנכנסות בפאנל בלי גלילה אופקית */
+function Level3({ store, list, vessels, q, sort, selId, shown, plan, draftRange, setDraftRange, patch, ask, focusVessel, onRemoved, removedMsg, crumbs }) {
+  const [pop, setPop] = useState(false);
   const rangeBtn = useRef(null);
-  const searchId = useId();
-  const ids = list.ids;
 
   const s = lower(q.trim());
   const rows = useMemo(() => vessels.filter((v) => !s || lower(v.name).includes(s) || v.imo.includes(s) || v.mmsi.includes(s)).map((vessel) => ({ vessel })), [vessels, s]);
   const sorted = useMemo(() => sortRows(rows, SORT_COLS, sort), [rows, sort]);
-
-  // ===== הוספת כלי =====
-  const qq = lower(query.trim());
-  const results = useMemo(() => (qq ? ALL_VESSELS.filter((v) => lower(v.name).includes(qq) || v.imo.includes(qq) || v.mmsi.includes(qq)).slice(0, MAX_RESULTS) : []), [qq]);
-  const groups = useMemo(() => [{
-    id: 'vessels',
-    items: results.map((v) => {
-      const has = ids.includes(v.id);
-      return {
-        key: v.id, text: v.name, disabled: has, vessel: v,
-        render: () => <><Ltr className="grow">{v.name}</Ltr><Mono className="sec">{v.imo}</Mono>{has && <span className="ui-hint">כבר ברשימה</span>}</>,
-      };
-    }),
-  }], [results, ids]);
-  const addPicked = () => {
-    if (!pick) return;
-    if (store.addVessel(list.id, pick.id).ok) { setQuery(''); setPick(null); }
-  };
 
   // ===== טווח ו"הצג" =====
   const closePop = useCallback(() => { setPop(false); rangeBtn.current?.focus(); }, []);
@@ -238,76 +261,61 @@ function Level3({ store, list, vessels, q, sort, selId, shown, plan, draftRange,
   // ריבוע הצבע: רק כשמסלולים מוצגים, ורק לכלי שמציירים לו מסלול (הצבע לפי המיקום ברשימה, לא לפי המיון)
   const colorById = useMemo(() => new Map(shown ? plan.tracked.map((t) => [t.vessel.id, t.vi]) : []), [shown, plan]);
   const columns = [
-    { id: 'name', label: 'שם הכלי', weight: 24, sort: true, render: (r) => (
+    { id: 'name', label: 'שם הכלי', weight: 40, sort: true, render: (r) => (
       <span className="lists-name">
         {colorById.has(r.vessel.id) && <VesselTag index={colorById.get(r.vessel.id)} />}
-        <Link to={`/vessels/${r.vessel.id}`} className="cell-link" onClick={(e) => e.stopPropagation()}><Ltr>{r.vessel.name}</Ltr></Link>
+        <span className="lists-name-text">
+          <Link to={`/vessels/${r.vessel.id}`} className="cell-link" onClick={(e) => e.stopPropagation()}><Ltr>{r.vessel.name}</Ltr></Link>
+          <Mono className="lists-imo">{r.vessel.imo}</Mono>
+        </span>
       </span>
     ) },
-    { id: 'imo', label: 'IMO', weight: 14, sort: true, render: (r) => <Mono>{r.vessel.imo}</Mono> },
-    { id: 'flag', label: 'דגל', weight: 14, sort: true, render: (r) => r.vessel.flag },
-    { id: 'type', label: 'סוג כלי', weight: 18, sort: true, render: (r) => <Ltr>{r.vessel.type}</Ltr> },
-    { id: 'last', label: 'עדכון אחרון', weight: 18, sort: true, render: (r) => (r.vessel.lastReceived ? <Num className="sec">{r.vessel.lastReceived}</Num> : <span className="sec">{NO_DATA}</span>) },
-    { id: 'remove', label: 'הסר', srLabel: 'הסר מהרשימה', weight: 8, render: (r) => (
-      <Button variant="icon" size="sm" aria-label={`הסר את ${r.vessel.name} מהרשימה`} onClick={(e) => { e.stopPropagation(); store.removeVessel(list.id, r.vessel.id); onRemoved(r.vessel.id); }}><X size={16} aria-hidden="true" /></Button>
+    { id: 'flag', label: 'דגל', weight: 22, sort: true, render: (r) => <span className="lists-cut" title={r.vessel.flag}>{r.vessel.flag}</span> },
+    { id: 'type', label: 'סוג כלי', weight: 28, sort: true, render: (r) => <span className="lists-cut" title={r.vessel.type}><Ltr>{r.vessel.type}</Ltr></span> },
+    { id: 'remove', label: 'הסרה', srLabel: 'הסרה מהרשימה', weight: 10, render: (r) => (
+      <Button variant="icon" size="sm" aria-label={`הסר את ${r.vessel.name} מהרשימה`} title="הסר מהרשימה" onClick={(e) => { e.stopPropagation(); store.removeVessel(list.id, r.vessel.id); onRemoved(r.vessel.id); }}><X size={16} aria-hidden="true" /></Button>
     ) },
   ];
   const toggleSort = (id) => patch({ sort: sort?.id === id ? (sort.dir === 'asc' ? { id, dir: 'desc' } : null) : { id, dir: 'asc' } });
 
   return (
-    <>
-      <div className="lists-search">
-        <SearchField key={`l3-${list.id}`} value={q} onChange={(v) => patch({ q: v })} label="סינון הכלים בטבלה" placeholder="סינון הטבלה (שם, IMO, MMSI)" className="ai-search" />
-      </div>
-      <div className="lists-top">
-        <div className="ui-field">
-          <label htmlFor={searchId}>הוספת כלי לרשימה</label>
-          <div className="lists-add">
-            <Combobox id={searchId} value={query} placeholder="שם כלי, IMO או MMSI" groups={groups} emptyText="לא נמצאו כלים"
-              onChange={(v) => { setQuery(v); setPick(null); }}
-              onSelect={(it) => { setQuery(it.vessel.name); setPick(it.vessel); }} onEnter={addPicked} />
-            <Button variant="primary" disabled={!pick} onClick={addPicked}>הוסף</Button>
-          </div>
-        </div>
-        <div className="lists-actions" role="toolbar" aria-label="פעולות על הרשימה">
-          <IconButton icon={Plus} label="רשימה חדשה בתיקייה" onClick={() => ask({ type: 'list-new' })} />
-          <IconButton icon={Pencil} label="שינוי שם" onClick={() => ask({ type: 'list-rename', id: list.id })} />
-          <IconButton icon={X} label="מחיקת רשימה" onClick={() => ask({ type: 'list-delete', id: list.id })} />
-          <span className="lists-sep" aria-hidden="true" />
-          <div className="lists-range">
-            <IconButton icon={CalendarRange} label="טווח תאריכים להצגת מסלולים" buttonRef={rangeBtn} pressed={!!shown} aria-haspopup="dialog" aria-expanded={pop}
-              onClick={() => setPop((p) => !p)} />
-            {pop && (
-              <RangePopover range={{ ...resolveRange(draftRange), preset: draftRange.preset ?? null }} onApply={applyRange} onCancel={closePop} applyLabel="הצג"
-                title="טווח תאריכים להצגת מסלולים" blockReason={blockReason} className="lists-rangepop" />
-            )}
-          </div>
-          {shown && (
-            <span className="lists-rangechip">
-              <Num title={`${fmtFull(shown.from)} – ${fmtFull(shown.to)}`}>{rangeLabel(shown.from, shown.to)}</Num>
-              <Chip tag>נתוני דמה</Chip>
-              <IconButton icon={X} label="נקה מסלולים" side="bottom" align="end" onClick={() => patch({ range: null })} />
-            </span>
+    <Skeleton crumbs={crumbs}
+      search={<SearchField key={`l3-${list.id}`} value={q} onChange={(v) => patch({ q: v })} label="סינון הטבלה" placeholder="סינון הטבלה (שם, IMO, MMSI)" className="ai-search" />}
+      plus={<AddVesselPop list={list} store={store} />}
+      count={<>{s ? <><Num>{rows.length}</Num> מתוך <Num>{vessels.length}</Num> כלים</> : countText(vessels.length, 'כלי', 'כלים')}<span className="lists-removed" role="status">{removedMsg}</span></>}
+      actions={<>
+        <div className="lists-range">
+          <IconButton icon={CalendarRange} label="טווח תאריכים להצגת מסלולים" buttonRef={rangeBtn} pressed={!!shown} aria-haspopup="dialog" aria-expanded={pop}
+            onClick={() => setPop((p) => !p)} />
+          {pop && (
+            <RangePopover range={{ ...resolveRange(draftRange), preset: draftRange.preset ?? null }} onApply={applyRange} onCancel={closePop} applyLabel="הצג"
+              title="טווח תאריכים להצגת מסלולים" blockReason={blockReason} className="lists-rangepop" />
           )}
         </div>
-        {shown && plan.over > 0 && <p className="lists-note">מוצגים מסלולים ל-<Num>10</Num> הכלים הראשונים ברשימה<SpecNote>הצעה</SpecNote></p>}
-        {shown && plan.noData.length > 0 && <p className="lists-note"><Num>{plan.noData.length}</Num> כלים בלי מסלול<SpecNote>הצעה</SpecNote></p>}
-      </div>
-      <div className="lists-count">
-        <span aria-live="polite">{s ? <><Num>{rows.length}</Num> מתוך <Num>{vessels.length}</Num> כלים</> : <><Num>{vessels.length}</Num> כלים</>}</span>
-        <span className="lists-removed" role="status">{removedMsg}</span>
-      </div>
-      <div className="lists-table-scroll">
-        {vessels.length === 0 ? (
-          <EmptyState title="הרשימה ריקה"><span>הוסף כלים בחיפוש שמעל.</span></EmptyState>
-        ) : rows.length === 0 ? (
-          <EmptyState title="לא נמצאו כלים"><span>הסר את הסינון כדי לראות את כל הכלים ברשימה.</span></EmptyState>
-        ) : (
-          <TableCore caption={`כלים ברשימה ${list.name}`} columns={columns} rows={sorted} rowKey={(r) => r.vessel.id} stickyHead={false} className="lists-table"
-            sort={sort} onSort={toggleSort} onRowClick={(r) => focusVessel(r.vessel)} selectedKey={selId} />
-        )}
-      </div>
-    </>
+        <span className="lists-sep" aria-hidden="true" />
+        <IconButton icon={Pencil} label="שינוי שם הרשימה" onClick={() => ask({ type: 'list-rename', id: list.id })} />
+        <IconButton icon={Trash2} label="מחיקת הרשימה" onClick={() => ask({ type: 'list-delete', id: list.id })} />
+      </>}
+      extra={shown && (
+        <div className="lists-rangerow">
+          <span className="lists-rangechip">
+            <Num title={`${fmtFull(shown.from)} – ${fmtFull(shown.to)}`}>{rangeLabel(shown.from, shown.to)}</Num>
+            <Chip tag>נתוני דמה</Chip>
+            <IconButton icon={X} label="נקה מסלולים" side="bottom" align="end" onClick={() => patch({ range: null })} />
+          </span>
+          {plan.over > 0 && <p className="lists-note">מוצגים מסלולים ל-<Num>10</Num> הכלים הראשונים ברשימה<SpecNote>הצעה</SpecNote></p>}
+          {plan.noData.length > 0 && <p className="lists-note"><Num>{plan.noData.length}</Num> כלים בלי מסלול<SpecNote>הצעה</SpecNote></p>}
+        </div>
+      )}>
+      {vessels.length === 0 ? (
+        <EmptyState title="הרשימה ריקה"><span>לחץ על + כדי להוסיף כלים.</span></EmptyState>
+      ) : rows.length === 0 ? (
+        <EmptyState title="לא נמצאו כלים"><span>הסר את הסינון כדי לראות את כל הכלים ברשימה.</span></EmptyState>
+      ) : (
+        <TableCore caption={`כלים ברשימה ${list.name}`} columns={columns} rows={sorted} rowKey={(r) => r.vessel.id} stickyHead={false} className="lists-table"
+          sort={sort} onSort={toggleSort} onRowClick={(r) => focusVessel(r.vessel)} selectedKey={selId} />
+      )}
+    </Skeleton>
   );
 }
 
@@ -328,7 +336,7 @@ export default function ListsPage() {
   const [dialog, setDialog] = useState(null);
   const [notice, setNotice] = useState(''); // הכרזת status לפעולות שמשנות נתונים
   const [removedMsg, setRemovedMsg] = useState('');
-  
+  const kbd = useRef(false); // האם הקלט האחרון היה מקלדת
   const clearQ = () => patch({ q: '' });
 
   /** ניווט: רשומת היסטוריה חדשה (אחורה בדפדפן עולה רמה); replace לשינוי חיפוש, מיון והדגשה */
@@ -340,16 +348,15 @@ export default function ListsPage() {
   const openFolder = (id) => go({ folderId: id }, 'title');
   const openList = (id) => go({ folderId: folderOf(state, id)?.id, listId: id }, 'title');
   const openVessel = (vid, lid) => go({ folderId: folderOf(state, lid)?.id, listId: lid, selId: vid }, 'title');
-  const goUp = () => {
-    if (level === 3) go({ folderId }, listId);
-    else if (level === 2) goRoot(folderId);
-  };
   // מעבר רמה: הפוקוס לכותרת הרמה החדשה, ובחזרה לשורה שממנה יצאו
   useEffect(() => {
     const k = focusReq.key;
     if (!k) return;
     focusReq.key = null;
-    (k === 'title' ? document.querySelector('.lists-panel .ai-crumb.current') : document.querySelector(`[data-key="${k}"]`))?.focus();
+    const el = k === 'title' ? (document.querySelector('.lists-panel .lists-crumb.current') ?? document.querySelector('.lists-panel .lists-searchrow input')) : document.querySelector(`[data-key="${k}"]`);
+    if (!el) return;
+    if (!kbd.current) { el.setAttribute('data-noring', ''); el.addEventListener('blur', () => el.removeAttribute('data-noring'), { once: true }); } // פוקוס תוכנתי אחרי לחיצת עכבר: בלי טבעת
+    el.focus();
   }, [level, folderId, listId]);
   useEffect(() => {
     if (!removedMsg) return undefined;
@@ -465,30 +472,31 @@ export default function ListsPage() {
   const onMapSelect = (id) => { if (level === 3 && list.ids.includes(id)) patch({ selId: id }); };
   useEffect(() => { if (selId) document.querySelector('.lists-table tr.selected')?.scrollIntoView({ block: 'nearest' }); }, [selId]);
 
-  // ===== כותרת הנתיב =====
+  // ===== נתיב (רמות 2 ו-3): מתחיל ב"כל התיקיות", הפריט האחרון הוא הנוכחי =====
   const crumb = (label, onClick, current) => (current
-    ? <span className="ai-crumb current" aria-current="page" tabIndex={-1} title={label}>{label}</span>
-    : <button type="button" className="ai-crumb" onClick={onClick} title={label}>{label}</button>);
-  const sep = <ChevronLeft size={16} aria-hidden="true" className="ai-crumb-sep" />;
-  const title = (
-    <nav className={`ai-crumbs${level === 3 ? ' deep' : ''}`} aria-label="נתיב">
-      {crumb('רשימות', () => goRoot(), level === 1)}
+    ? <span className="lists-crumb current" aria-current="page" tabIndex={-1} title={label}>{label}</span>
+    : <button type="button" className="lists-crumb" onClick={onClick} title={label}>{label}</button>);
+  const sep = <ChevronLeft size={16} aria-hidden="true" className="lists-crumb-sep" />;
+  const crumbs = level === 1 ? null : (
+    <nav className="lists-crumbs" aria-label="נתיב">
+      {crumb('כל התיקיות', () => goRoot(), false)}
       {folder && <>{sep}{crumb(folder.name, () => go({ folderId: folder.id }, 'title'), level === 2)}</>}
       {list && <>{sep}{crumb(list.name, null, true)}</>}
     </nav>
   );
-  const back = level > 1 ? <Button variant="icon" size="sm" aria-label="חזרה" icon={<ChevronRight size={16} aria-hidden="true" />} onClick={goUp} /> : null;
+  const common = { store, q, clearQ, patch, openFolder, openList, openVessel, crumbs };
 
   return (
-    <div className="workspace lists">
-      <Panel className="lists-panel" title={title} actions={back} flush>
-        {level === 1 && <Level1 store={store} q={q} clearQ={clearQ} patch={patch} openFolder={openFolder} openList={openList} openVessel={openVessel}
-          ask={(d) => (d.type === 'folder-delete' ? askDeleteFolder(d) : ask(d))} />}
-        {level === 2 && folder && <Level2 store={store} folder={folder} q={q} clearQ={clearQ} patch={patch} openList={openList} ask={ask} />}
-        {level === 3 && list && <Level3 key={list.id} store={store} list={list} vessels={vessels} q={q} sort={sort} selId={selId} shown={shown} plan={plan}
-          draftRange={draftRange} setDraftRange={setDraftRange} patch={patch} ask={ask} focusVessel={focusVessel}
-          onRemoved={(vid) => { setRemovedMsg('הכלי הוסר מהרשימה'); if (selId === vid) patch({ selId: null }); }} removedMsg={removedMsg} />}
-      </Panel>
+    <div className="workspace lists" onKeyDownCapture={() => { kbd.current = true; }} onPointerDownCapture={() => { kbd.current = false; }}>
+      <section className="panel lists-panel" aria-label="רשימות">
+        <div className="panel-body flush">
+          {level === 1 && <Level1 {...common} ask={(d) => (d.type === 'folder-delete' ? askDeleteFolder(d) : ask(d))} />}
+          {level === 2 && folder && <Level2 {...common} folder={folder} ask={(d) => (d.type === 'folder-delete' ? askDeleteFolder(d) : ask(d))} />}
+          {level === 3 && list && <Level3 key={list.id} {...common} list={list} vessels={vessels} sort={sort} selId={selId} shown={shown} plan={plan}
+            draftRange={draftRange} setDraftRange={setDraftRange} ask={ask} focusVessel={focusVessel}
+            onRemoved={(vid) => { setRemovedMsg('הכלי הוסר מהרשימה'); if (selId === vid) patch({ selId: null }); }} removedMsg={removedMsg} />}
+        </div>
+      </section>
       <div className="map-col">
         <MapView vessels={mapVessels} selectedId={selId ?? undefined} onMapReady={setMap} onSelect={onMapSelect} />
       </div>

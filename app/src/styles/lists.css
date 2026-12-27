@@ -20,15 +20,17 @@ button.lists-crumb:hover { text-decoration: underline; }
 .lists-crumb-sep { flex: none; color: var(--text-tertiary); }
 
 /* שורת חיפוש: שדה + כפתור + בקצה */
-.lists-searchrow { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
-.lists-searchrow > :first-child { flex: 1; min-width: 0; }
+.lists-searchrow { padding: var(--space-3) var(--space-4); }
 .lists-searchrow .ai-search { width: 100%; }
 
 /* שורת ספירה: ספירה בצד ה-start, פעולות בקצה. מפרידה אחת מעל התוכן */
-.lists-count { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); box-sizing: border-box; height: var(--row-h); padding-inline: var(--space-4); font-size: var(--fs-sm); color: var(--text-secondary); border-bottom: 1px solid var(--border); }
-.lists-count-text { display: inline-flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.lists-count { display: flex; align-items: center; gap: var(--space-3); box-sizing: border-box; height: var(--row-h); padding-inline: var(--space-4); font-size: var(--fs-sm); color: var(--text-secondary); border-bottom: 1px solid var(--border); }
+/* לשונית אחת תמיד נבחרת (ui-tablist): יושבת על קו ההפרדה היחיד */
+.lists-tablist { align-self: stretch; height: auto; padding: 0; border: 0; }
+.lists-tablist [role=tab] { height: 100%; padding-inline: var(--space-1); cursor: default; font-weight: 600; }
+.lists-tablist [role=tab]:focus-visible { outline-offset: -2px; }
 .lists-removed { color: var(--text-secondary); }
-.lists-actions { display: flex; align-items: center; gap: var(--space-1); }
+.lists-actions { display: flex; align-items: center; gap: var(--space-1); margin-inline-start: auto; }
 .lists-sep { width: 1px; height: var(--space-5); margin-inline: var(--space-1); background: var(--border); }
 .lists-range { position: relative; }
 /* החלון נפתח מתחת לאייקון ומיושר לקצה ה-start שלו */
@@ -82,3 +84,4 @@ button.lists-crumb:hover { text-decoration: underline; }
 .lists-addflag { white-space: nowrap; }
 .lists-addstate { display: inline-flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
 .lists-crumbs > .lists-crumb:first-child { flex: none; }
+.lists-cut-ltr { display: block; text-align: right; } /* טקסט אנגלי: נחתך בסוף, ומיושר לקצה ההתחלה (ימין) של התא */

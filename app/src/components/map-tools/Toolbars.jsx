@@ -139,7 +139,7 @@ const MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 
  * presets/maxDays/title ניתנים להתאמה: סרגל כלי השיט משתמש בברירות המחדל (עד 30 יום), וניתוח אזור ב-7/30/90 ועד 90 יום.
  * className מוסיף מחלקה לעטיפה (ניתוח אזור: מוצג בתוך הפאנל ולא כ-popover צף).
  */
-export function RangePopover({ range, onApply, onCancel, presets = PRESETS, maxDays = 30, title = 'טווח תאריכים למסלול', className = '', applyLabel = 'החל', blockReason = null }) {
+export function RangePopover({ range, onApply, onCancel, presets = PRESETS, maxDays = 30, title = 'טווח תאריכים למסלול', className = '', applyLabel = 'החל', cancelLabel = 'ביטול', onClear = null, embedded = false, blockReason = null }) {
   const now = Date.now();
   const [draft, setDraft] = useState({ from: range.from, to: range.to, preset: range.preset ?? null });
   const [field, setField] = useState('from');
@@ -147,12 +147,13 @@ export function RangePopover({ range, onApply, onCancel, presets = PRESETS, maxD
   const box = useRef(null);
   const err = validateRange(draft.from, draft.to, now, maxDays);
   useEffect(() => {
+    if (embedded) return undefined; // במעטפת ActionPopover: Esc, לחיצה מחוץ וסגירה שייכים למעטפת
     const down = (e) => { if (!box.current?.contains(e.target)) onCancel(); };
     const esc = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onCancel(); } };
     document.addEventListener('mousedown', down);
     document.addEventListener('keydown', esc, true);
     return () => { document.removeEventListener('mousedown', down); document.removeEventListener('keydown', esc, true); };
-  }, [onCancel]);
+  }, [onCancel, embedded]);
   const today = startOfDay(now);
   const cells = monthCells(view.y, view.m);
   const step = (d) => setView((v) => { const n = new Date(v.y, v.m + d, 1); return { y: n.getFullYear(), m: n.getMonth() }; });
@@ -164,8 +165,8 @@ export function RangePopover({ range, onApply, onCancel, presets = PRESETS, maxD
   const lo = startOfDay(draft.from);
   const hi = startOfDay(draft.to);
   return (
-    <div className={`mt-vpop mt-rangepop ${className}`.trim()} ref={box} role="dialog" aria-label={title}
-      onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onCancel(); } }}>
+    <div className={embedded ? `mt-rangebody ${className}`.trim() : `mt-vpop mt-rangepop ${className}`.trim()} ref={box} role={embedded ? undefined : 'dialog'} aria-label={embedded ? undefined : title}
+      onKeyDown={embedded ? undefined : (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onCancel(); } }}>
       <div className="mt-presets" role="group" aria-label="קיצורים">
         {presets.map((p) => (
           <button key={p.hours} type="button" aria-pressed={draft.preset === p.hours} className={draft.preset === p.hours ? 'active' : ''}
@@ -206,7 +207,8 @@ export function RangePopover({ range, onApply, onCancel, presets = PRESETS, maxD
       {!err && blockReason && <p className="mt-field-note" role="status">{blockReason}</p>}
       <div className="mt-popfoot">
         <Button variant="primary" size="sm" disabled={!!err || !!blockReason} onClick={() => onApply(draft.preset ? { preset: draft.preset } : { from: draft.from, to: draft.to })}>{applyLabel}</Button>
-        <Button size="sm" onClick={onCancel}>ביטול</Button>
+        <Button size="sm" onClick={onCancel}>{cancelLabel}</Button>
+        {onClear && <Button variant="text" size="sm" className="mt-clear" icon={<X size={16} aria-hidden="true" />} onClick={onClear}>נקה מסלולים</Button>}
       </div>
     </div>
   );

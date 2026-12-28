@@ -4,7 +4,7 @@
 .workspace.lists { grid-template-columns: var(--drawer-w) minmax(0, 1fr); }
 .workspace.lists > .map-col { min-height: 0; }
 
-.lists-panel { height: 100%; display: flex; flex-direction: column; border-radius: 0; border-block: 0; border-inline-start: 0; min-height: 0; }
+.lists-panel { position: relative; height: 100%; display: flex; flex-direction: column; border-radius: 0; border-block: 0; border-inline-start: 0; min-height: 0; }
 /* גוף הפאנל לא גולל (כדי שחלונות הטווח וההוספה לא ייחתכו); רק אזור התוכן גולל */
 .lists-panel .panel-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; padding: 0; overflow: visible; }
 
@@ -30,14 +30,10 @@ button.lists-crumb:hover { text-decoration: underline; }
 .lists-sectitle:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .lists-actions { display: flex; align-items: center; gap: var(--space-1); }
 .lists-sechead-act, .lists-sechead .lists-actions { margin-inline-start: auto; }
-.lists-sechead .ui-pop-wrap { position: static; }
 .ib.accent { color: var(--accent-text); }
 .lists-rm:hover { color: var(--sev-critical); }
 .lists-removed { color: var(--text-secondary); }
 .lists-sep { width: 1px; height: var(--space-5); margin-inline: var(--space-2); background: var(--border); }
-.lists-range { position: relative; }
-/* החלון נפתח מתחת לאייקון ומיושר לקצה ה-start שלו */
-.lists-range .mt-vpop.lists-rangepop { inset-block-end: auto; inset-block-start: calc(100% + var(--space-2)); inset-inline-end: auto; inset-inline-start: 0; max-width: calc(100vw - var(--space-6)); }
 .mt-field-note { margin: var(--space-1) 0 0; font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-secondary); }
 
 /* תווית הטווח שמוצג והערות: שורה נפרדת מתחת לספירה */
@@ -62,7 +58,7 @@ button.lists-crumb:hover { text-decoration: underline; }
 .lists-row-go { position: absolute; inset-inline-end: var(--space-3); inset-block-start: 50%; transform: translateY(-50%); color: var(--text-secondary); }
 /* שינוי שם ומחיקה: מוסתרים עד ריחוף או פוקוס (נגישים במקלדת), ויושבים ליד החץ */
 .lists-row-actions { position: absolute; inset-inline-end: var(--space-7); inset-block-start: 50%; transform: translateY(-50%); display: flex; gap: var(--space-1); opacity: 0; background: var(--surface-raised); border-radius: var(--radius-sm); }
-.lists-li:hover .lists-row-actions, .lists-li:focus-within .lists-row-actions { opacity: 1; }
+.lists-li:hover .lists-row-actions, .lists-li:focus-within .lists-row-actions, .lists-row-actions.open { opacity: 1; }
 .lists-li:hover .lists-row-meta, .lists-li:focus-within .lists-row-meta { visibility: hidden; }
 
 /* טבלת רמה 3: נכנסת ברוחב הפאנל, בלי גלילה אופקית */
@@ -77,19 +73,27 @@ button.lists-crumb:hover { text-decoration: underline; }
 .lists-cut { display: block; overflow: hidden; text-overflow: ellipsis; }
 
 /* חלון הוספת כלי (רמה 3): ברוחב הפאנל פחות שוליים */
-.ui-pop.lists-addpop { inset-inline: var(--space-2); inset-block-start: calc(100% + var(--space-1)); min-width: 0; display: grid; gap: var(--space-2); padding: var(--space-3); }
-.lists-addhead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: var(--fs-sm); }
-.lists-addhead strong { display: flex; gap: var(--space-1); min-width: 0; white-space: nowrap; }
-.lists-addhead-name { overflow: hidden; text-overflow: ellipsis; font-weight: 400; color: var(--text-secondary); }
-.lists-addpop .ui-input { width: 100%; }
-.lists-addhint { margin: 0; padding: var(--space-2); font-size: var(--fs-sm); color: var(--text-secondary); }
-.lists-addlist { list-style: none; margin: 0; padding: 0; max-height: calc(var(--row-h) * 5); overflow-y: auto; }
-.lists-addopt { display: flex; align-items: center; gap: var(--space-3); min-height: var(--row-h); padding: 0 var(--space-2); border-radius: var(--radius-sm); cursor: pointer; font-size: var(--fs-sm); }
-.lists-addopt.active { background: var(--accent-bg); }
-.lists-addopt.disabled { color: var(--text-tertiary); cursor: not-allowed; }
-.lists-addname { flex: 1; min-width: 0; display: grid; line-height: var(--lh-xs); }
-.lists-addname .sec { font-size: var(--fs-xs); }
-.lists-addflag { white-space: nowrap; }
-.lists-addstate { display: inline-flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
 .lists-crumbs > .lists-crumb:first-child { flex: none; }
 .lists-cut-ltr { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; text-align: right; line-height: var(--lh-xs); } /* סוג כלי: עד שתי שורות, ורק אז ellipsis בסוף; מיושר לקצה ההתחלה */
+
+/* ActionPopover (שלב 12ח): חלון צף אחיד מתחת לכותרת המקטע או לשורה. ממוקם ב-JS (top, maxHeight), ברוחב הפאנל פחות --space-2 מכל צד */
+.ap { position: absolute; z-index: var(--z-popover); inset-inline: var(--space-2); box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); overflow-y: auto; background: var(--surface-raised); border: 1px solid var(--border-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-pop); animation: ap-in 120ms ease-out; }
+@keyframes ap-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ap { animation: none; } }
+.ap-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.ap-titles { display: grid; min-width: 0; }
+.ap-head h4 { margin: 0; font-size: var(--fs-md); font-weight: 600; color: var(--text-primary); }
+.ap-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-secondary); }
+.ap-body { display: grid; gap: var(--space-2); }
+.ap-body .ui-input { width: 100%; }
+.ap-actions { display: flex; align-items: center; gap: var(--space-2); }
+.ap-actions .mt-clear { margin-inline-start: auto; }
+.ap-hint { margin: 0; font-size: var(--fs-sm); color: var(--text-secondary); }
+.ap-results { list-style: none; margin: 0; padding: 0; max-height: calc(var(--row-h) * 5); overflow-y: auto; }
+.ap-vessel { display: flex; align-items: center; gap: var(--space-3); min-height: var(--row-h); padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--border-subtle); font-size: var(--fs-sm); }
+.ap-vessel-main { flex: 1; min-width: 0; display: grid; line-height: var(--lh-xs); }
+.ap-vessel-main strong { overflow-wrap: anywhere; }
+.ap-vessel-sub { font-size: var(--fs-xs); color: var(--text-secondary); overflow-wrap: anywhere; }
+.ap-already { color: var(--text-tertiary); white-space: nowrap; font-size: var(--fs-sm); }
+.ap-added { color: var(--text-secondary); }
+.mt-rangebody { display: grid; gap: var(--space-3); }

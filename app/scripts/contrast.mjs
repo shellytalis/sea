@@ -27,7 +27,7 @@ for (const [name, t] of Object.entries(themes)) {
   for (const bg of BG) for (const fg of TEXT) pairs.push([fg, bg, 4.5, 'טקסט']);
   for (const bg of BG) pairs.push(['--border-strong', bg, 3, 'רכיב UI'], ['--focus', bg, 3, 'רכיב UI']);
   pairs.push(['--chart-bar', '--surface', 3, 'רכיב UI'], ['--chart-bar', '--surface-raised', 3, 'רכיב UI']); // שלב 11: עמודות הגרף
-  pairs.push(['--on-accent', '--accent', 4.5, 'טקסט'], ['--accent-text', '--accent-bg', 4.5, 'טקסט'], ['--text-primary', '--accent-bg', 4.5, 'טקסט']);
+  pairs.push(['--bg-base', '--sev-critical', 4.5, 'טקסט'], ['--on-accent', '--accent', 4.5, 'טקסט'], ['--accent-text', '--accent-bg', 4.5, 'טקסט'], ['--text-primary', '--accent-bg', 4.5, 'טקסט']);
   // שלב 10: מספר הכמות בעמודת סוג הקשר: טקסט משני על --fill-ghost-hover מעל --surface (ומעל --bg-base)
   for (const base of ['--surface', '--bg-base', '--surface-raised']) {
     const baseRgb = parseColor(t[base], t).rgb;

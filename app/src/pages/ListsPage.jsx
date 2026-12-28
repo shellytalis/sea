@@ -21,6 +21,8 @@ import { MAX_SET, useVesselSet } from '../state/vesselSet';
 import InlinePanel from '../ui/InlinePanel';
 import Button from '../ui/Button';
 import Dialog from '../ui/Dialog';
+import ConfirmDialog from '../ui/ConfirmDialog';
+import { confirmDone } from '../ui/confirmText';
 import IconButton from '../ui/IconButton';
 import { Ltr, Mono, Num } from '../ui/Ltr';
 import SearchField from '../ui/SearchField';
@@ -382,7 +384,7 @@ function Level2({ store, folder, q, clearQ, patch, openFolder, openList, openVes
 const matchesVessel = (v, s, note) => lower(v.name).includes(s) || v.imo.includes(s) || v.mmsi.includes(s) || lower(v.flag ?? '').includes(s) || lower(v.type ?? '').includes(s) || lower(note ?? '').includes(s);
 
 /** רמה 3: טבלת הכלים של הרשימה, בעמודות שנכנסות בפאנל בלי גלישה אופקית */
-function Level3({ store, list, vessels, q, vq, sort, selId, shown, plan, draftRange, setDraftRange, patch, focusVessel, onRemoved, removedMsg, crumbs, onFit, onMain, onExport, onCopy, notify, clearQ, openFolder, openList, openVessel }) {
+function Level3({ store, list, vessels, q, vq, sort, selId, shown, plan, draftRange, setDraftRange, patch, focusVessel, onAskRemove, removedMsg, crumbs, onFit, onMain, onExport, onCopy, notify, clearQ, openFolder, openList, openVessel }) {
   const D = useDrawer(vq ? 'find' : null);
   const [openIds, setOpenIds] = useState(() => new Set()); // שורות שהפירוט שלהן פתוח (לא ב-URL)
   const [reasonEdit, setReasonEdit] = useState(null);
@@ -434,7 +436,7 @@ function Level3({ store, list, vessels, q, vq, sort, selId, shown, plan, draftRa
       const open = openIds.has(r.vessel.id);
       return (
         <span className="lists-actcell">
-          <Button variant="icon" size="sm" className="lists-rm lists-acts" aria-label={`הסר את ${r.vessel.name} מהרשימה`} title="הסר מהרשימה" onClick={(e) => { e.stopPropagation(); store.removeVessel(list.id, r.vessel.id); onRemoved(r.vessel.id); }}><X size={16} aria-hidden="true" /></Button>
+          <Button variant="icon" size="sm" className="lists-rm lists-acts" aria-label={`הסר את ${r.vessel.name} מהרשימה`} title="הסר מהרשימה" onClick={(e) => { e.stopPropagation(); onAskRemove(r.vessel.id); }}><X size={16} aria-hidden="true" /></Button>
           <Button variant="icon" size="sm" className={`lists-chev${open ? ' open' : ''}`} aria-label={`פירוט ${r.vessel.name}`} title="פירוט" aria-expanded={open} aria-controls={`lists-det-${r.vessel.id}`}
             onClick={(e) => { e.stopPropagation(); toggleOpen(r.vessel.id); }}><ChevronDown size={16} aria-hidden="true" /></Button>
         </span>
@@ -557,10 +559,13 @@ export default function ListsPage() {
   // ===== פעולות שמשנות נתונים (דיאלוגים) =====
   const ask = (d) => setDialog(d);
   const close = () => setDialog(null);
+  // אחרי סגירת דיאלוג (הפותח כבר לא קיים): הפוקוס לכותרת המקטע, כדי שלא יאבד
+  const focusSection = () => setTimeout(() => (document.querySelector('.lists-panel .lists-sectitle') ?? document.querySelector('.lists-panel .lists-crumb.current'))?.focus(), 0);
   const doDeleteFolder = (id) => {
     store.deleteFolder(id);
     close();
-    setNotice('התיקייה נמחקה');
+    focusSection();
+    setNotice(confirmDone('delete', 'תיקייה', 'f'));
     if (folderId === id) goRoot();
   };
   const askDeleteFolder = (d) => {
@@ -574,9 +579,8 @@ export default function ListsPage() {
     if (type === 'folder-delete') {
       const f = folders.find((x) => x.id === id);
       const n = f ? listsOf(state, id).length : 0;
-      return f && <Dialog title="מחיקת תיקייה" onClose={close} footer={<><Button variant="primary" onClick={() => doDeleteFolder(id)}>מחק</Button><Button onClick={close}>ביטול</Button></>}>
-        <p>למחוק את התיקייה "{f.name}" ואת {n} {n === 1 ? 'הרשימה' : 'הרשימות'} שבה? הכלים עצמם לא יימחקו.</p>
-      </Dialog>;
+      return f && <ConfirmDialog noun="תיקייה" name={f.name} onClose={close} onConfirm={() => doDeleteFolder(id)}
+        lines={[n === 1 ? 'התיקייה והרשימה שבה יימחקו.' : <>התיקייה ו-<Num>{n}</Num> הרשימות שבה יימחקו.</>, 'הכלים עצמם לא יימחקו.']} />;
     }
     if (type === 'to-main') {
       return <Dialog title="פתיחה במפה הראשית" onClose={close} footer={<><Button variant="primary" onClick={sendToMain}>המשך</Button><Button onClick={close}>ביטול</Button></>}>
@@ -585,10 +589,17 @@ export default function ListsPage() {
     }
     if (type === 'list-delete') {
       const l = lists.find((x) => x.id === id);
-      return l && <Dialog title="מחיקת רשימה" onClose={close} footer={<>
-        <Button variant="primary" onClick={() => { store.deleteList(id); close(); setNotice('הרשימה נמחקה'); if (listId === id) go({ folderId: l.folderId }, 'title'); }}>מחק</Button>
-        <Button onClick={close}>ביטול</Button>
-      </>}><p>למחוק את הרשימה "{l.name}"? הכלים עצמם לא יימחקו.</p></Dialog>;
+      return l && <ConfirmDialog noun="רשימה" name={l.name} onClose={close}
+        onConfirm={() => { store.deleteList(id); close(); focusSection(); setNotice(confirmDone('delete', 'רשימה', 'f')); if (listId === id) go({ folderId: l.folderId }, 'title'); }}
+        lines={['הרשימה והסיבות שהוזנו לכלים בה יימחקו.', 'הכלים עצמם לא יימחקו.']} />;
+    }
+    if (type === 'vessel-remove') {
+      const v = resolveVessels(id).at(0);
+      const cur = lists.find((x) => x.id === listId);
+      return v && cur && <ConfirmDialog action="remove" noun="כלי" name={v.name} onClose={close}
+        title={<>להסיר את הכלי ״<bdi>{v.name}</bdi>״ מהרשימה ״<bdi>{cur.name}</bdi>״?</>}
+        onConfirm={() => { store.removeVessel(listId, id); close(); focusSection(); setRemovedMsg(confirmDone('remove', 'כלי', 'm', 'מהרשימה')); if (selId === id) patch({ selId: null }); }}
+        lines={['הכלי יישאר במערכת.', 'הסיבה שהוזנה לו ברשימה הזו תימחק.']} />;
     }
     return null;
   })();
@@ -690,7 +701,7 @@ export default function ListsPage() {
           {level === 2 && folder && <Level2 {...common} notify={setNotice} folder={folder} ask={(d) => (d.type === 'folder-delete' ? askDeleteFolder(d) : ask(d))} />}
           {level === 3 && list && <Level3 key={list.id} {...common} notify={setNotice} vq={vq} list={list} vessels={vessels} sort={sort} selId={selId} shown={shown} plan={plan}
             draftRange={draftRange} setDraftRange={setDraftRange} onFit={fitAll} onMain={askMain} onExport={exportCsv} onCopy={copyImos} focusVessel={focusVessel}
-            onRemoved={(vid) => { setRemovedMsg('הכלי הוסר מהרשימה'); if (selId === vid) patch({ selId: null }); }} removedMsg={removedMsg} />}
+            onAskRemove={(vid) => ask({ type: 'vessel-remove', id: vid })} removedMsg={removedMsg} />}
         </div>
       </section>
       <div className="map-col">

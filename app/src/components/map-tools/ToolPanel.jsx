@@ -4,6 +4,7 @@ import Combobox from '../../ui/Combobox';
 import { searchPorts } from '../../data/ports';
 import Panel from '../../ui/Panel';
 import Button from '../../ui/Button';
+import ConfirmDialog from '../../ui/ConfirmDialog';
 import { Ltr, Mono, Num } from '../../ui/Ltr';
 import VesselTag from '../../ui/VesselTag';
 import { COMPARE_KNOTS, KIND_LABEL, inRange, metrics } from '../../map/scene';
@@ -92,6 +93,7 @@ export const coord = (c) => `${Math.abs(c[1]).toFixed(4)}°${c[1] >= 0 ? 'N' : '
 const DemoTag = () => <span className="ui-chip tag">נתוני דמה</span>;
 
 function SavedList({ items, selId, unit, max, onSelect, onToggle, onDelete }) {
+  const [ask, setAsk] = useState(null); // המדידה שממתינה לאישור מחיקה (id + שם)
   const label = (it) => {
     const n = items.filter((x) => x.kind === it.kind).indexOf(it) + 1;
     const mm = metrics(it);
@@ -117,12 +119,13 @@ function SavedList({ items, selId, unit, max, onSelect, onToggle, onDelete }) {
                 </button>
                 <Button variant="icon" size="sm" aria-label={it.visible ? `הסתר ${l.text}` : `הצג ${l.text}`} onClick={() => onToggle(it.id)}
                   icon={it.visible ? <Eye size={16} aria-hidden="true" /> : <EyeOff size={16} aria-hidden="true" />} />
-                <Button variant="icon" size="sm" aria-label={`מחק ${l.text}`} onClick={() => onDelete(it.id)} icon={<Trash2 size={16} aria-hidden="true" />} />
+                <Button variant="icon" size="sm" aria-label={`מחק ${l.text}`} onClick={() => setAsk({ id: it.id, name: l.text })} icon={<Trash2 size={16} aria-hidden="true" />} />
               </li>
             );
           })}
         </ul>
       )}
+      {ask && <ConfirmDialog noun="מדידה" name={ask.name} lines={['המדידה תוסר מהמפה.']} onClose={() => setAsk(null)} onConfirm={() => { onDelete(ask.id); setAsk(null); }} />}
     </div>
   );
 }

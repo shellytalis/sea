@@ -55,7 +55,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   await p.focus('.lists-row[data-key="f1"]'); await p.keyboard.press('Tab');
   ok(await p.evaluate(() => { const a = document.activeElement; return a.getAttribute('aria-label') === 'שינוי שם תיקייה מעקב שוטף' && getComputedStyle(a.parentElement).opacity === '1'; }), `${tag} Tab משורת התיקייה מגיע לשינוי שם, והפעולות גלויות בפוקוס`);
   await p.keyboard.press('Tab'); await p.keyboard.press('Enter'); await wait(300);
-  ok(/מחיקת תיקייה/.test(await text(p, '.ui-dialog h2, .ui-dialog [role=heading]') ?? '') || !!(await p.$('.ui-dialog')), `${tag} Enter על מחיקת תיקייה פותח דיאלוג`);
+  ok(/^למחוק את התיקייה ״/.test(await text(p, '.ui-dialog h2') ?? '') || !!(await p.$('.ui-dialog')), `${tag} Enter על מחיקת תיקייה פותח דיאלוג`);
   await p.keyboard.press('Escape'); await wait(200);
   await p.screenshot({ path: `${out}/stage12h-${w}-1-level1.png` });
 
@@ -269,7 +269,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   const rw = await p.$eval('.ip', (e) => Math.round(e.getBoundingClientRect().width));
   ok(rw === globalThis.apWidth[`${w}-add`], `${tag} אותו רוחב בחלון הטווח (${rw})`);
   await p.keyboard.press('Escape'); await wait(200);
-  { const rms = await p.$$('.lists-rm'); await rms[rms.length - 1].click(); } await wait(600);
+  { const rms = await p.$$('.lists-rm'); await rms[rms.length - 1].click(); await wait(200); ok(/^להסיר את הכלי ״.+״ מהרשימה ״.+״\?$/.test(await text(p, '.ui-confirm h2')) && /הכלי יישאר במערכת/.test(await text(p, '.ui-confirm')) && /הסיבה שהוזנה לו ברשימה הזו תימחק/.test(await text(p, '.ui-confirm')) && !/אי אפשר לשחזר/.test(await text(p, '.ui-confirm')) && (await p.$$eval('.ui-confirm footer button', (b) => b.map((x) => x.textContent.trim()))).join('/') === 'הסרה/ביטול', `${tag} ConfirmDialog הסרת כלי: ניסוח, בלי "אי אפשר לשחזר", הסרה/ביטול`); await p.click('.ui-confirm .ui-btn.danger'); await wait(100); ok(await p.evaluate(() => document.activeElement?.classList.contains('lists-sectitle')), `${tag} אחרי הסרה הפוקוס בכותרת המקטע`); } await wait(600);
   ok((await text(p, '.lists-removed')) === 'הכלי הוסר מהרשימה' && (await trackCount(p)) === 4, `${tag} הסרה: הודעת status ומסלולים מתעדכנים`);
   // × מנקה
   await p.click('button[aria-label^="טווח תאריכים"]'); await wait(300); await p.click('.ip .mt-clear'); await wait(500);
@@ -337,8 +337,27 @@ ok(JSON.stringify(await rowNames(p)).includes('תיקייה ב') && /שונה/.t
 await click(p, 'מחיקת תיקייה תיקייה ב'); await wait(500);
 ok(!(await p.$('.ui-dialog')) && !JSON.stringify(await rowNames(p)).includes('תיקייה ב') && /נמחקה/.test(await text(p, '.sr-only[role=status]')), 'מחיקת תיקייה ריקה: בלי אישור, והמחיקה מוכרזת');
 await click(p, 'מחיקת תיקייה מעקב שוטף'); await wait(300);
-ok(/למחוק את התיקייה "מעקב שוטף" ואת 2 הרשימות שבה\? הכלים עצמם לא יימחקו/.test(await text(p, '.ui-dialog p')), 'דיאלוג מחיקת תיקייה: "ואת 2 הרשימות... הכלים עצמם לא יימחקו"');
-await p.screenshot({ path: `${out}/stage12i-1366-delete-folder.png` });
+{
+  const dl = () => p.evaluate(() => { const d = document.querySelector('.ui-confirm'); if (!d) return null; const bs = [...d.querySelectorAll('footer button')]; const r = (x) => x.getBoundingClientRect(); const dg = d.querySelector('.ui-btn.danger'); const cs = getComputedStyle(dg); return { h: d.querySelector('h2').textContent.trim(), lines: [...d.querySelectorAll('.ui-confirm-line')].map((x) => x.textContent.trim()), foot: bs.map((x) => x.textContent.trim()), order: r(bs[0]).left > r(bs[1]).left, focus: document.activeElement?.textContent.trim(), w: Math.round(r(d).width), bg: cs.backgroundColor, bdi: !!d.querySelector('h2 bdi'), lis: d.querySelectorAll('li').length, svg: d.querySelectorAll('h2 svg, .ui-confirm-line svg').length }; });
+  const f = await dl();
+  ok(f.h === 'למחוק את התיקייה ״מעקב שוטף״?' && f.bdi && f.lines.join('|') === 'התיקייה ו-2 הרשימות שבה יימחקו.|הכלים עצמם לא יימחקו.|אי אפשר לשחזר את המחיקה.' && f.lis === 0 && f.svg === 0, 'ConfirmDialog תיקייה: כותרת עם bdi, שורות תוצאה, אי אפשר לשחזר, בלי תבליטים ואייקון');
+  ok(f.foot.join('/') === 'מחיקה/ביטול' && f.order && f.w <= 440 && f.bg !== 'rgba(0, 0, 0, 0)', 'ConfirmDialog: "מחיקה" בצד ההתחלה (ימין) לפני "ביטול", כפתור danger, רוחב עד 440');
+  ok(f.focus === 'ביטול', 'ConfirmDialog: פוקוס התחלתי על "ביטול"');
+  await p.keyboard.press('Enter'); await wait(300);
+  ok(!(await p.$('.ui-confirm')) && JSON.stringify(await rowNames(p)).includes('מעקב שוטף'), 'ConfirmDialog: Enter על "ביטול" מבטל ולא מוחק');
+  await click(p, 'מחיקת תיקייה מעקב שוטף'); await wait(300);
+  await p.keyboard.press('Tab'); await p.keyboard.press('Tab'); await p.keyboard.press('Tab');
+  ok(await p.evaluate(() => document.querySelector('.ui-confirm').contains(document.activeElement)), 'ConfirmDialog: Tab לכוד בדיאלוג');
+  await p.keyboard.press('Escape'); await wait(250);
+  ok(!(await p.$('.ui-confirm')) && JSON.stringify(await rowNames(p)).includes('מעקב שוטף'), 'ConfirmDialog: Esc מבטל');
+  await click(p, 'מחיקת תיקייה מעקב שוטף'); await wait(300);
+  await p.mouse.click(5, 5); await wait(250);
+  ok(!(await p.$('.ui-confirm')), 'ConfirmDialog: לחיצה על הרקע מבטלת');
+  await click(p, 'מחיקת תיקייה מעקב שוטף'); await wait(300);
+  await p.click('.ui-confirm header button'); await wait(250);
+  ok(!(await p.$('.ui-confirm')) && JSON.stringify(await rowNames(p)).includes('מעקב שוטף'), 'ConfirmDialog: X מבטל');
+  await click(p, 'מחיקת תיקייה מעקב שוטף'); await wait(300);
+}
 await click(p, 'ביטול'); await wait(300);
 ok(JSON.stringify(await rowNames(p)).includes('מעקב שוטף'), 'ביטול משאיר את התיקייה');
 await click(p, 'תיקייה חקירות'); await wait(600);
@@ -355,8 +374,8 @@ await click(p, 'שינוי שם רשימה רשימת מעקב א'); await wait(
 await p.keyboard.type('רשימה ב'); await p.keyboard.press('Enter'); await wait(400);
 ok(JSON.stringify(await rowNames(p)).includes('רשימה ב'), 'שינוי שם רשימה בשורה');
 await click(p, 'מחיקת רשימה רשימה ב'); await wait(300);
-ok(/הכלים עצמם לא יימחקו/.test(await text(p, '.ui-dialog p')), 'דיאלוג מחיקת רשימה');
-await click(p, 'מחק'); await wait(700);
+ok(/^למחוק את הרשימה ״רשימה ב״\?$/.test(await text(p, '.ui-dialog h2')) && /הרשימה והסיבות שהוזנו לכלים בה יימחקו/.test(await text(p, '.ui-dialog')) && /הכלים עצמם לא יימחקו/.test(await text(p, '.ui-dialog')), 'דיאלוג מחיקת רשימה: ניסוח ושורות תוצאה');
+await p.click('.ui-confirm .ui-btn.danger'); await wait(700);
 ok((await crumbs(p)).join('›') === 'כל התיקיות›חקירות' && /נמחקה/.test(await text(p, '.sr-only[role=status]')), 'מחיקת רשימה מהשורה: נשארים ברמה 2, מוכרז');
 await p.close();
 
@@ -485,7 +504,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   await p.keyboard.press('Escape'); await wait(150);
   await p.click('button[aria-label^="פירוט GULF MERIDIAN"]'); await wait(150);
   ok((await p.$$eval('.lists-detail .lists-reason.none', (r) => r.length)) >= 1, `${tag} פירוט לכלי בלי סיבה`);
-  { const rms = await p.$$('.lists-rm'); await rms[rms.length - 1].click(); } await wait(400);
+  { const rms = await p.$$('.lists-rm'); await rms[rms.length - 1].click(); await wait(200); await p.click('.ui-confirm .ui-btn.danger'); } await wait(400);
   await p.screenshot({ path: `${out}/stage12j-${w}-table.png` });
   const ov = await p.evaluate(() => { const tb = document.querySelector('.lists-table'); const sc = document.querySelector('.lists-scroll'); const nm = [...document.querySelectorAll('.lists-name .cell-link')].every((a) => a.scrollWidth <= a.clientWidth + 1); return { ok: sc.scrollWidth <= sc.clientWidth && nm }; });
   ok(ov.ok, `${tag} בלי גלישה ושם הכלי לא נחתך`);
@@ -508,6 +527,15 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   await p0.goto(`${base}/`, { waitUntil: 'networkidle0' }); await wait(800);
   ok(!(await p0.$('.mt-rangebody')) && !(await p0.$('.ip')), 'Home: ה-toolbar של המפה ללא שינוי');
   { const bt = await p0.$('.mt-datebtn'); if (bt) { await bt.click(); await wait(300); ok((await p0.$$eval('.mt-presets button', (x) => x.length)) === 6 && !(await p0.$('.mt-datefield')) && !!(await p0.$('.mt-fields')), 'Home: RangePopover במפה ללא שינוי (6 קיצורים, שדות כרטיס)'); } }
+  { await p0.evaluate(() => [...document.querySelectorAll('.mt-tool')].find((x) => x.textContent.includes('מרחק')).click()); await wait(400);
+    await p0.mouse.click(500, 400); await wait(200); await p0.mouse.click(700, 450); await wait(200); await p0.mouse.click(700, 450); await wait(400); await p0.keyboard.press('Enter'); await wait(400);
+    const del = await p0.$('button[aria-label^="מחק "]'); ok(!!del, 'Home: נוצרה מדידה עם אייקון מחיקה');
+    if (del) { await del.click(); await wait(300);
+      ok(/^למחוק את המדידה ״.+״\?$/.test(await text(p0, '.ui-confirm h2')) && /המדידה תוסר מהמפה/.test(await text(p0, '.ui-confirm')) && (await p0.evaluate(() => document.activeElement?.textContent.trim())) === 'ביטול', 'ConfirmDialog מדידה: ניסוח, שורת תוצאה ופוקוס על "ביטול"');
+      await p0.keyboard.press('Enter'); await wait(250);
+      ok(!(await p0.$('.ui-confirm')) && (await p0.$$eval('.mt-saved li', (l) => l.length)) === 1, 'מדידה: Enter על "ביטול" לא מוחק');
+      await (await p0.$('button[aria-label^="מחק "]')).click(); await wait(250); await p0.click('.ui-confirm .ui-btn.danger'); await wait(300);
+      ok((await p0.$$eval('.mt-saved li', (l) => l.length)) === 0, 'מדידה: אישור מוחק פעם אחת'); } }
   await p0.close();
 }
 await b.close();

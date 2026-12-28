@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 
 /**
  * כפתור יחיד לכל המערכת.
- * variant: primary | secondary | text | icon | nav | seg | th
+ * variant: primary | secondary | danger | text | icon | nav | seg | th
  * to: מרנדר Link; as: רכיב אחר (למשל NavLink); size="sm" לגובה 32px.
  */
 export default function Button({

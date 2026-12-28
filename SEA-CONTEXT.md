@@ -543,3 +543,8 @@ el, או בין הערכים) ועמודת סוג הקשר עם כמויות; ב
 - בטיחות: הפוקוס ההתחלתי על "ביטול" (Enter לא מוחק), Esc/רקע/X מבטלים. הודעת סיום מותאמת למגדר ("התיקייה נמחקה", "הכלי נמחק"), וכמויות דרך `countText`.
 - מחוץ להיקף: "מחק נקודה" בהזנת מדידה ו"פתיחה במפה הראשית".
 - פרומפט: prompt-stage12l-generic-confirm-dialog.md (לא הורץ עדיין).
+
+## 2026-12-28 — שלב 12יב בוצע: ConfirmDialog גנרי למחיקה/הסרה
+- `ui/ConfirmDialog.jsx` (על `Dialog`) + `ui/confirmText.js` (ניסוח ומגדר, בדיקות יחידה). Props: `action`, `noun`, `name`, `lines`, `irreversible`, `onConfirm`, `onClose`, `title`/`confirmLabel` לדריסה. כפתור חדש `Button variant="danger"` (`--sev-critical`, טקסט `--bg-base` שעובר ניגודיות בשני המצבים, נוסף לבדיקת contrast; hover ב-`color-mix`). `Dialog` תומך ב-`data-autofocus` וב-`className`.
+- פוקוס התחלתי על "ביטול"; אישור בצד ההתחלה. שימושים: מחיקת תיקייה, מחיקת רשימה, הסרת כלי מרשימה (ה-X בטבלה מבקש עכשיו אישור) ומחיקת מדידה (`ToolPanel`). "פתיחה במפה הראשית" ו"מחק נקודה" לא שונו. אחרי אישור הפוקוס לכותרת המקטע.
+- `gender` מנוסח בהודעות הסיום דרך `confirmDone` (לא כ-prop של הרכיב).

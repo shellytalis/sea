@@ -9,7 +9,7 @@ import Button from './Button';
  * sort/onSort: אם onSort קיים, כותרות העמודות הממיינות הן כפתורים.
  * onRowClick: הופך שורות לאינטראקטיביות (מקלדת, בחירה).
  */
-export default function TableCore({ caption, columns, rows, rowKey, sort, onSort, onRowClick, selectedKey, stickyHead = true, className = '', expandedKeys, renderDetail }) {
+export default function TableCore({ caption, columns, rows, rowKey, sort, onSort, onRowClick, selectedKey, stickyHead = true, className = '', expandedKeys, renderDetail, renderAfter, rowClassName }) {
   const weighted = columns.some((c) => c.weight || c.width);
   const total = columns.reduce((a, c) => a + (c.width ? 0 : (c.weight ?? 1)), 0);
   const grouped = columns.some((c) => c.group);
@@ -71,12 +71,13 @@ export default function TableCore({ caption, columns, rows, rowKey, sort, onSort
           const expanded = !!renderDetail && expandedKeys?.includes(k);
           return (
             <Fragment key={k}>
-              <tr className={selectedKey === k ? 'selected' : ''} aria-selected={onRowClick ? selectedKey === k : undefined}
+              <tr className={[selectedKey === k && 'selected', rowClassName?.(r)].filter(Boolean).join(' ')} aria-selected={onRowClick ? selectedKey === k : undefined}
                 aria-expanded={renderDetail && r.kind === 'cluster' ? expanded : undefined}
                 tabIndex={onRowClick ? 0 : undefined} onClick={() => onRowClick?.(r)}
-                onKeyDown={(e) => { if (onRowClick && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onRowClick(r); } }}>
+                onKeyDown={(e) => { if (onRowClick && e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onRowClick(r); } }}>
                 {columns.map((c) => <td key={c.id} className={cellClass(c)}>{c.render(r)}</td>)}
               </tr>
+              {renderAfter?.(r)}
               {expanded && <tr className="detail"><td colSpan={columns.length}>{renderDetail(r)}</td></tr>}
             </Fragment>
           );

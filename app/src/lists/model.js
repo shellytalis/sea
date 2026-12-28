@@ -3,6 +3,7 @@
 // פעולה שנחסמת מחזירה את אותו מצב.
 
 export const NAME_MAX = 40;
+export const NOTE_MAX = 200; // הערה לכלי בתוך רשימה (שלב 12ט)
 
 /** שם אחרי ניקוי רווחים בקצוות */
 export const normalizeName = (raw) => String(raw ?? '').trim();
@@ -24,10 +25,10 @@ export const validateFolderName = (raw, folders, exceptId = null) =>
 export const validateListName = (raw, lists, folderId, exceptId = null) =>
   checkName(raw, lists.filter((l) => l.folderId === folderId && l.id !== exceptId).map((l) => l.name), 'רשימה');
 
-/** זריעה: seed = [{ id, name, lists: [{ id, name }] }]; הכלים לפי vessel.lists (שם הרשימה) */
+/** זריעה: seed = [{ id, name, lists: [{ id, name, notes? }] }]; הכלים לפי vessel.lists (שם הרשימה) */
 export function seedState(seed, vessels) {
   const folders = seed.map((f) => ({ id: f.id, name: f.name }));
-  const lists = seed.flatMap((f) => f.lists.map((l) => ({ id: l.id, folderId: f.id, name: l.name, ids: vessels.filter((v) => v.lists?.includes(l.name)).map((v) => v.id) })));
+  const lists = seed.flatMap((f) => f.lists.map((l) => ({ id: l.id, folderId: f.id, name: l.name, ids: vessels.filter((v) => v.lists?.includes(l.name)).map((v) => v.id), notes: l.notes ?? {} })));
   return { folders, lists };
 }
 
@@ -60,7 +61,7 @@ export function createList(state, folderId, raw, id = newId('l')) {
   if (!state.folders.some((f) => f.id === folderId)) return blocked(state, 'התיקייה לא נמצאה');
   const error = validateListName(raw, state.lists, folderId);
   if (error) return blocked(state, error);
-  return { state: { ...state, lists: [...state.lists, { id, folderId, name: normalizeName(raw), ids: [] }] }, ok: true, id };
+  return { state: { ...state, lists: [...state.lists, { id, folderId, name: normalizeName(raw), ids: [], notes: {} }] }, ok: true, id };
 }
 
 export function renameList(state, id, raw) {
@@ -87,8 +88,22 @@ export function addToList(state, id, vesselId) {
 export function removeFromList(state, id, vesselId) {
   const l = state.lists.find((x) => x.id === id);
   if (!l || !l.ids.includes(vesselId)) return blocked(state, 'הכלי לא נמצא ברשימה');
-  return { state: { ...state, lists: state.lists.map((x) => (x === l ? { ...x, ids: x.ids.filter((i) => i !== vesselId) } : x)) }, ok: true };
+  return { state: { ...state, lists: state.lists.map((x) => (x === l ? { ...x, ids: x.ids.filter((i) => i !== vesselId), notes: withoutKey(x.notes, vesselId) } : x)) }, ok: true };
 }
+
+const withoutKey = (obj = {}, key) => { const { [key]: _drop, ...rest } = obj; return rest; };
+
+/** הערה (פעם אחת לכלי בתוך רשימה): רווחים בקצוות נחתכים, ריק = מחיקה, אחרי NOTE_MAX תווים חותכים. מחזיר גם note (הערך שנשמר) */
+export function setNote(state, id, vesselId, raw) {
+  const l = state.lists.find((x) => x.id === id);
+  if (!l || !l.ids.includes(vesselId)) return blocked(state, 'הכלי לא נמצא ברשימה');
+  const note = String(raw ?? '').trim().slice(0, NOTE_MAX);
+  const notes = note ? { ...(l.notes ?? {}), [vesselId]: note } : withoutKey(l.notes, vesselId);
+  return { state: { ...state, lists: state.lists.map((x) => (x === l ? { ...x, notes } : x)) }, ok: true, note };
+}
+
+/** מיגרציה שקטה: מצב ישן בלי notes (או עם הערות של כלים שכבר לא ברשימה) */
+export const normalizeState = (state) => ({ ...state, lists: state.lists.map((l) => ({ ...l, notes: Object.fromEntries(Object.entries(l.notes ?? {}).filter(([k]) => l.ids.includes(k))) })) });
 
 // ===== שאילתות =====
 const byName = (a, b) => a.name.localeCompare(b.name, 'he');

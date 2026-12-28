@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo, useRef, useState } from 'react';
 import { FOLDER_SEED } from '../data/lists';
 import { EXTRA_VESSELS, VESSELS } from '../data/vessels';
-import { addToList, createFolder, createList, deleteFolder, deleteList, removeFromList, renameFolder, renameList, seedState } from '../lists/model';
+import { addToList, createFolder, createList, deleteFolder, deleteList, removeFromList, renameFolder, renameList, normalizeState, seedState, setNote } from '../lists/model';
 
 /**
  * תיקיות ורשימות כלי שיט (שלבים 12 ו-12ב): state ברמת האפליקציה, בזיכרון בלבד (לא נשמר ברענון).
@@ -10,7 +10,7 @@ import { addToList, createFolder, createList, deleteFolder, deleteList, removeFr
 const Ctx = createContext(null);
 
 export function ListsProvider({ children }) {
-  const [state, setState] = useState(() => seedState(FOLDER_SEED, [...VESSELS, ...EXTRA_VESSELS]));
+  const [state, setState] = useState(() => normalizeState(seedState(FOLDER_SEED, [...VESSELS, ...EXTRA_VESSELS])));
   const ref = useRef(state);
   const api = useMemo(() => {
     // המצב העדכני נקרא מ-ref, כדי שהתוצאה (ok/error) תהיה זמינה מיד למי שקרא
@@ -31,6 +31,7 @@ export function ListsProvider({ children }) {
       deleteList: (id) => run((s) => deleteList(s, id)),
       addVessel: (id, vesselId) => run((s) => addToList(s, id, vesselId)),
       removeVessel: (id, vesselId) => run((s) => removeFromList(s, id, vesselId)),
+      setNote: (id, vesselId, text) => run((s) => setNote(s, id, vesselId, text)),
     };
   }, [state]);
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;

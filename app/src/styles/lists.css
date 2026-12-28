@@ -32,6 +32,9 @@ button.lists-crumb:hover { text-decoration: underline; }
 .lists-sechead-act, .lists-sechead .lists-actions { margin-inline-start: auto; }
 .ib.accent { color: var(--accent-text); }
 .lists-rm:hover { color: var(--sev-critical); }
+.lists-sechead button[aria-expanded="true"]:not(.ib) { background: var(--surface-raised); border-color: var(--border-strong); }
+/* נקודת מצב על אייקון הטווח כשמסלולים מוצגים והמגירה סגורה */
+.ib.dot::before { content: ""; position: absolute; inset-block-start: var(--space-1); inset-inline-start: var(--space-1); width: var(--space-2); height: var(--space-2); border-radius: var(--radius-full); background: var(--accent); }
 .lists-removed { color: var(--text-secondary); }
 .lists-sep { width: 1px; height: var(--space-5); margin-inline: var(--space-2); background: var(--border); }
 .mt-field-note { margin: var(--space-1) 0 0; font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-secondary); }
@@ -70,30 +73,54 @@ button.lists-crumb:hover { text-decoration: underline; }
 .lists-name-text { display: grid; justify-items: start; min-width: 0; line-height: var(--lh-xs); }
 .lists-name-text .cell-link { white-space: normal; overflow-wrap: anywhere; } /* שם הכלי לא נחתך */
 .lists-imo { font-size: var(--fs-xs); color: var(--text-secondary); }
-.lists-cut { display: block; overflow: hidden; text-overflow: ellipsis; }
+.lists-cut { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-overflow: ellipsis; white-space: normal; overflow-wrap: anywhere; line-height: var(--lh-xs); }
 
-/* חלון הוספת כלי (רמה 3): ברוחב הפאנל פחות שוליים */
 .lists-crumbs > .lists-crumb:first-child { flex: none; }
 .lists-cut-ltr { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; text-align: right; line-height: var(--lh-xs); } /* סוג כלי: עד שתי שורות, ורק אז ellipsis בסוף; מיושר לקצה ההתחלה */
 
-/* ActionPopover (שלב 12ח): חלון צף אחיד מתחת לכותרת המקטע או לשורה. ממוקם ב-JS (top, maxHeight), ברוחב הפאנל פחות --space-2 מכל צד */
-.ap { position: absolute; z-index: var(--z-popover); inset-inline: var(--space-2); box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); overflow-y: auto; background: var(--surface-raised); border: 1px solid var(--border-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-pop); animation: ap-in 120ms ease-out; }
-@keyframes ap-in { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .ap { animation: none; } }
-.ap-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-.ap-titles { display: grid; min-width: 0; }
-.ap-head h4 { margin: 0; font-size: var(--fs-md); font-weight: 600; color: var(--text-primary); }
-.ap-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-secondary); }
-.ap-body { display: grid; gap: var(--space-2); }
-.ap-body .ui-input { width: 100%; }
-.ap-actions { display: flex; align-items: center; gap: var(--space-2); }
-.ap-actions .mt-clear { margin-inline-start: auto; }
-.ap-hint { margin: 0; font-size: var(--fs-sm); color: var(--text-secondary); }
-.ap-results { list-style: none; margin: 0; padding: 0; max-height: calc(var(--row-h) * 5); overflow-y: auto; }
-.ap-vessel { display: flex; align-items: center; gap: var(--space-3); min-height: var(--row-h); padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--border-subtle); font-size: var(--fs-sm); }
-.ap-vessel-main { flex: 1; min-width: 0; display: grid; line-height: var(--lh-xs); }
-.ap-vessel-main strong { overflow-wrap: anywhere; }
-.ap-vessel-sub { font-size: var(--fs-xs); color: var(--text-secondary); overflow-wrap: anywhere; }
-.ap-already { color: var(--text-tertiary); white-space: nowrap; font-size: var(--fs-sm); }
-.ap-added { color: var(--text-secondary); }
-.mt-rangebody { display: grid; gap: var(--space-3); }
+/* מגירה מוטמעת (שלב 12ט): פס בזרימת הדף מתחת לכותרת המקטע; הטבלה יורדת ולא מוסתרת. גובה עד 45% מהפאנל, וגלילה פנימית */
+.ip { flex: none; box-sizing: border-box; max-height: 45%; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3) var(--space-4); background: var(--surface-raised); border-block-end: 1px solid var(--border-subtle); animation: ip-in 120ms ease-out; }
+@keyframes ip-in { from { max-height: 0; opacity: 0; } to { max-height: 45%; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ip { animation: none; } }
+.ip-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.ip-titles { display: grid; min-width: 0; }
+.ip-head h4 { margin: 0; font-size: var(--fs-md); font-weight: 600; color: var(--text-primary); }
+.ip-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-secondary); }
+.ip-body { display: grid; gap: var(--space-2); }
+.ip-body > .ui-input { width: 100%; }
+.ip-actions { display: flex; align-items: center; gap: var(--space-2); }
+.ip-hint { margin: 0; font-size: var(--fs-sm); color: var(--text-secondary); }
+.ip-foot { margin: 0; font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-secondary); }
+.ip-results { list-style: none; margin: 0; padding: 0; max-height: calc(var(--row-h) * 5); overflow-y: auto; }
+.ip-vessel { border-block-end: 1px solid var(--border-subtle); padding-inline: var(--space-2); }
+.ip-vessel-row { display: flex; align-items: center; gap: var(--space-3); min-height: var(--row-h); font-size: var(--fs-sm); }
+.ip-vessel-main { flex: 1; min-width: 0; display: grid; line-height: var(--lh-xs); }
+.ip-vessel-main strong { overflow-wrap: anywhere; }
+.ip-vessel-sub { font-size: var(--fs-xs); color: var(--text-secondary); overflow-wrap: anywhere; }
+.ip-already { color: var(--text-tertiary); white-space: nowrap; font-size: var(--fs-sm); }
+.ip-added { color: var(--text-secondary); }
+.ip-note { width: 100%; margin-block-end: var(--space-2); }
+.ip-range .mt-rangebody { display: grid; gap: var(--space-2); }
+.ip-range .mt-fields { gap: var(--space-2); }
+.ip-range .mt-popfoot { align-items: center; }
+.mt-popfoot .mt-clear { margin-inline-start: auto; }
+
+/* שינוי שם בתוך השורה (רמות 1-2) */
+.lists-editing { padding-inline: var(--space-4); }
+.lists-row-edit { cursor: default; padding-inline: 0; gap: var(--space-2); }
+.lists-row-edit:hover { background: none; }
+.lists-edit-input { flex: 1; min-width: 0; }
+.lists-edit-err { margin: 0 0 var(--space-2); }
+
+/* עמודת הפעולות והערות בטבלת הכלים (רמה 3) */
+.lists-acts { display: inline-flex; gap: var(--space-1); opacity: 0; }
+.lists-table tr:hover .lists-acts, .lists-table tr:focus-within .lists-acts { opacity: 1; }
+.lists-table tr.has-note > td { border-block-end: 0; }
+.lists-noterow > td { height: auto; padding-block: 0 var(--space-2); white-space: nowrap; }
+.lists-note-btn { display: flex; align-items: center; gap: var(--space-1); width: 100%; min-width: 0; height: var(--space-5); padding: 0; background: none; border: 0; text-align: start; font-size: var(--fs-xs); color: var(--text-secondary); cursor: pointer; }
+.lists-note-btn:hover { color: var(--text-primary); }
+.lists-note-btn svg { flex: none; }
+.lists-note-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.lists-note-edit { display: flex; align-items: center; gap: var(--space-1); }
+.lists-note-edit .ui-input { flex: 1; min-width: 0; }
+.lists-note-count { font-size: var(--fs-xs); color: var(--text-secondary); white-space: nowrap; }

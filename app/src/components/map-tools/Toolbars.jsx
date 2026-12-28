@@ -139,10 +139,11 @@ const MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 
  * presets/maxDays/title ניתנים להתאמה: סרגל כלי השיט משתמש בברירות המחדל (עד 30 יום), וניתוח אזור ב-7/30/90 ועד 90 יום.
  * className מוסיף מחלקה לעטיפה (ניתוח אזור: מוצג בתוך הפאנל ולא כ-popover צף).
  */
-export function RangePopover({ range, onApply, onCancel, presets = PRESETS, maxDays = 30, title = 'טווח תאריכים למסלול', className = '', applyLabel = 'החל', cancelLabel = 'ביטול', onClear = null, embedded = false, blockReason = null }) {
+export function RangePopover({ range, onApply, onCancel, presets = PRESETS, maxDays = 30, title = 'טווח תאריכים למסלול', className = '', applyLabel = 'החל', onClear = null, clearDisabled = false, footnote = null, embedded = false, blockReason = null }) {
   const now = Date.now();
   const [draft, setDraft] = useState({ from: range.from, to: range.to, preset: range.preset ?? null });
   const [field, setField] = useState('from');
+  const [calOpen, setCalOpen] = useState(false); // embedded (דף הרשימות): לוח השנה נפתח רק במיקוד בשדה תאריך
   const [view, setView] = useState(() => { const d = new Date(range.from); return { y: d.getFullYear(), m: d.getMonth() }; });
   const box = useRef(null);
   const err = validateRange(draft.from, draft.to, now, maxDays);
@@ -160,6 +161,7 @@ export function RangePopover({ range, onApply, onCancel, presets = PRESETS, maxD
   const pickDay = (day) => {
     setDraft((x) => ({ ...x, [field]: combine(day, fmtTime(x[field])), preset: null }));
     if (field === 'from') setField('to');
+    setCalOpen(false);
   };
   const setTime = (f, hhmm) => setDraft((x) => ({ ...x, [f]: combine(startOfDay(x[f]), hhmm), preset: null }));
   const lo = startOfDay(draft.from);
@@ -178,7 +180,7 @@ export function RangePopover({ range, onApply, onCancel, presets = PRESETS, maxD
       <div className="mt-fields">
         {[['from', 'מתאריך'], ['to', 'עד תאריך']].map(([f, label]) => (
           <div key={f} className={`mt-rfield${field === f ? ' on' : ''}`}>
-            <button type="button" className="mt-rfield-day" aria-pressed={field === f} onClick={() => { setField(f); const d = new Date(draft[f]); setView({ y: d.getFullYear(), m: d.getMonth() }); }}>
+            <button type="button" className="mt-rfield-day" aria-pressed={field === f} onClick={() => { setField(f); setCalOpen(true); const d = new Date(draft[f]); setView({ y: d.getFullYear(), m: d.getMonth() }); }}>
               <span className="mt-readout-label">{label}</span>
               <Num>{fmtDayYear(draft[f])}</Num>
             </button>
@@ -186,7 +188,7 @@ export function RangePopover({ range, onApply, onCancel, presets = PRESETS, maxD
           </div>
         ))}
       </div>
-      <div className="mt-cal">
+      {(!embedded || calOpen) && <div className="mt-cal">
         <div className="mt-cal-head">
           <Button variant="icon" size="sm" aria-label="החודש הקודם" onClick={() => step(-1)} icon={<ChevronRight size={16} aria-hidden="true" />} />
           <span className="mt-cal-title">{MONTHS[view.m]} <Num>{view.y}</Num></span>
@@ -201,15 +203,16 @@ export function RangePopover({ range, onApply, onCancel, presets = PRESETS, maxD
             </button>
           )))}
         </div>
-      </div>
+      </div>}
       {err && <p className="mt-field-error" role="alert">{err}</p>}
       {/* blockReason: סיבה חיצונית שבגללה אי אפשר להחיל (למשל דף "רשימות": אין רשימה נבחרת או שהיא ריקה) */}
       {!err && blockReason && <p className="mt-field-note" role="status">{blockReason}</p>}
       <div className="mt-popfoot">
         <Button variant="primary" size="sm" disabled={!!err || !!blockReason} onClick={() => onApply(draft.preset ? { preset: draft.preset } : { from: draft.from, to: draft.to })}>{applyLabel}</Button>
-        <Button size="sm" onClick={onCancel}>{cancelLabel}</Button>
-        {onClear && <Button variant="text" size="sm" className="mt-clear" icon={<X size={16} aria-hidden="true" />} onClick={onClear}>נקה מסלולים</Button>}
+        {!embedded && <Button size="sm" onClick={onCancel}>ביטול</Button>}
+        {onClear && <Button variant="text" size="sm" className="mt-clear" disabled={clearDisabled} onClick={onClear}>נקה</Button>}
       </div>
+      {footnote}
     </div>
   );
 }

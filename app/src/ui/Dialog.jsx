@@ -6,7 +6,7 @@ import Button from './Button';
  * דיאלוג מודאלי: Esc סוגר, Tab לא בורח החוצה, והפוקוס חוזר לפותח.
  * footer: הפעולה המאשרת ראשונה (מימין ב-RTL) והביטול אחריה (משמאל).
  */
-export default function Dialog({ title, onClose, children, footer, className = '' }) {
+export default function Dialog({ title, onClose, children, footer, className = '', hideClose = false }) {
   const id = useId();
   const box = useRef(null);
   const closeRef = useRef(onClose);
@@ -32,7 +32,7 @@ export default function Dialog({ title, onClose, children, footer, className = '
       <div className={`ui-dialog ${className}`.trim()} role="dialog" aria-modal="true" aria-labelledby={id} ref={box}>
         <header>
           <h2 id={id}>{title}</h2>
-          <Button variant="icon" onClick={onClose} aria-label="סגור"><X size={16} aria-hidden="true" /></Button>
+          {!hideClose && <Button variant="icon" onClick={onClose} aria-label="סגור"><X size={16} aria-hidden="true" /></Button>}
         </header>
         <div className="ui-dialog-body">{children}</div>
         {footer && <footer>{footer}</footer>}

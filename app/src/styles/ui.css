@@ -362,7 +362,8 @@
 .ui-check-group-label { padding-block: var(--space-1); font-size: var(--fs-xs); line-height: var(--lh-xs); font-weight: 600; color: var(--text-tertiary); }
 
 /* ConfirmDialog: כותרת עד שתי שורות, שורות תוצאה ללא תבליטים */
-.ui-confirm h2 { font-size: var(--fs-lg); font-weight: 600; overflow-wrap: anywhere; }
+.ui-confirm > header { display: block; }
+.ui-confirm h2 { width: 100%; font-size: var(--fs-lg); font-weight: 600; overflow-wrap: anywhere; }
 .ui-confirm .ui-dialog-body { gap: 0; }
 .ui-confirm-line { margin: 0; color: var(--text-secondary); }
 .ui-confirm-line.first { color: var(--text-primary); }

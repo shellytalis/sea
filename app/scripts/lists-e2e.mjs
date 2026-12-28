@@ -354,8 +354,9 @@ await click(p, 'מחיקת תיקייה מעקב שוטף'); await wait(300);
   await p.mouse.click(5, 5); await wait(250);
   ok(!(await p.$('.ui-confirm')), 'ConfirmDialog: לחיצה על הרקע מבטלת');
   await click(p, 'מחיקת תיקייה מעקב שוטף'); await wait(300);
-  await p.click('.ui-confirm header button'); await wait(250);
-  ok(!(await p.$('.ui-confirm')) && JSON.stringify(await rowNames(p)).includes('מעקב שוטף'), 'ConfirmDialog: X מבטל');
+  ok(!(await p.$('.ui-confirm header button')) && await p.evaluate(() => { const h = document.querySelector('.ui-confirm header').getBoundingClientRect(); const t = document.querySelector('.ui-confirm h2').getBoundingClientRect(); const cs = getComputedStyle(document.querySelector('.ui-confirm header')); return t.width >= h.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 1; }), 'ConfirmDialog: אין X והכותרת תופסת את כל רוחב הכותרת');
+  await p.keyboard.press('Escape'); await wait(250);
+  ok(!(await p.$('.ui-confirm')) && JSON.stringify(await rowNames(p)).includes('מעקב שוטף'), 'ConfirmDialog: Esc מבטל (ללא X)');
   await click(p, 'מחיקת תיקייה מעקב שוטף'); await wait(300);
 }
 await click(p, 'ביטול'); await wait(300);

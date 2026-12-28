@@ -11,7 +11,7 @@ import { confirmVerb } from './confirmText';
 export default function ConfirmDialog({ action = 'delete', noun, name, lines = [], irreversible = action === 'delete', onConfirm, onClose, title, confirmLabel }) {
   const v = confirmVerb(action);
   return (
-    <Dialog className="ui-confirm" onClose={onClose}
+    <Dialog className="ui-confirm" hideClose onClose={onClose}
       title={title ?? <>{v.inf} את ה{noun} ״<bdi>{name}</bdi>״?</>}
       footer={<>
         <Button variant="danger" onClick={onConfirm}>{confirmLabel ?? v.label}</Button>

@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, Hexagon, Layers, Mountain, Navigation, Radius, Route, Ruler, ScanSearch, Target, Timer, X } from 'lucide-react';
 import Button from '../../ui/Button';
 import { Ltr, Mono, Num } from '../../ui/Ltr';
@@ -166,6 +166,69 @@ export function RangePopover({ range, onApply, onCancel, presets = PRESETS, maxD
   const setTime = (f, hhmm) => setDraft((x) => ({ ...x, [f]: combine(startOfDay(x[f]), hhmm), preset: null }));
   const lo = startOfDay(draft.from);
   const hi = startOfDay(draft.to);
+  // embedded (דף הרשימות): קביעות 24 שעות / 7 / 30 ימים + "מותאם", שדות בשורה אחת, שורת עזר ושגיאה
+  const EMB = [{ hours: 24, label: '24 שעות' }, { hours: 168, label: '7 ימים' }, { hours: 720, label: '30 ימים' }];
+  const custom = !EMB.some((p) => p.hours === draft.preset);
+  const dur = draft.to - draft.from;
+  const helper = !Number.isFinite(dur) || dur <= 0 ? '' : dur < 864e5 ? `${Math.max(1, Math.round(dur / 36e5))} שעות` : `${Math.round(dur / 864e5)} ימים`;
+  const focusField = (f) => box.current?.querySelector(`[data-rfield="${f}"]`)?.focus();
+  const apply = () => {
+    if (embedded && err) { focusField(draft.from >= draft.to || draft.to > now ? 'to' : 'from'); return; }
+    onApply(draft.preset ? { preset: draft.preset } : { from: draft.from, to: draft.to });
+  };
+  const openDay = (f) => { setField(f); setCalOpen(true); const d = new Date(draft[f]); setView({ y: d.getFullYear(), m: d.getMonth() }); };
+  if (embedded) {
+    return (
+      <div className={`mt-rangebody ${className}`.trim()} ref={box}>
+        <div className="mt-presets" role="group" aria-label="קיצורים">
+          {EMB.map((p) => (
+            <button key={p.hours} type="button" aria-pressed={draft.preset === p.hours} className={draft.preset === p.hours ? 'active' : ''}
+              onClick={() => { setDraft({ from: now - p.hours * 3600e3, to: now, preset: p.hours }); const d = new Date(now - p.hours * 3600e3); setView({ y: d.getFullYear(), m: d.getMonth() }); setCalOpen(false); }}>
+              {p.label}
+            </button>
+          ))}
+          <button type="button" aria-pressed={custom} className={custom ? 'active' : ''} onClick={() => { setDraft((x) => ({ ...x, preset: null })); focusField('from'); }}>מותאם</button>
+        </div>
+        <div className="mt-rgrid">
+          {[['from', 'מ-'], ['to', 'עד']].map(([f, label]) => (
+            <Fragment key={f}>
+              <span className="mt-rlabel">{label}</span>
+              <button type="button" data-rfield={f} className={`ui-input mt-datefield${field === f && calOpen ? ' on' : ''}`} aria-label={`תאריך, ${label}`} aria-expanded={calOpen && field === f}
+                onFocus={() => { if (!(calOpen && field === f)) openDay(f); }} onClick={() => openDay(f)}>
+                <Num>{fmtDayYear(draft[f])}</Num>
+                <Calendar size={16} aria-hidden="true" />
+              </button>
+              <input type="time" className="ui-input" aria-label={`שעה, ${label}`} value={fmtTime(draft[f])} onChange={(e) => e.target.value && setTime(f, e.target.value)} />
+            </Fragment>
+          ))}
+        </div>
+        {calOpen && (
+          <div className="mt-cal">
+            <div className="mt-cal-head">
+              <Button variant="icon" size="sm" aria-label="החודש הקודם" onClick={() => step(-1)} icon={<ChevronRight size={16} aria-hidden="true" />} />
+              <span className="mt-cal-title">{MONTHS[view.m]} <Num>{view.y}</Num></span>
+              <Button variant="icon" size="sm" aria-label="החודש הבא" onClick={() => step(1)} icon={<ChevronLeft size={16} aria-hidden="true" />} />
+            </div>
+            <div className="mt-cal-grid" role="grid" aria-label={`${MONTHS[view.m]} ${view.y}`}>
+              {WEEKDAYS.map((d) => <span key={d} className="mt-cal-wd" role="columnheader">{d}</span>)}
+              {cells.map((day, i) => (day == null ? <span key={`e${i}`} /> : (
+                <button key={day} type="button" role="gridcell" disabled={day > today} aria-label={fmtDayYear(day)} aria-selected={day === lo || day === hi}
+                  className={`mt-cal-day${day === lo || day === hi ? ' sel' : ''}${day > lo && day < hi ? ' in' : ''}${day === today ? ' today' : ''}`} onClick={() => pickDay(day)}>
+                  {new Date(day).getDate()}
+                </button>
+              )))}
+            </div>
+          </div>
+        )}
+        {err ? <p className="mt-field-error mt-rhelp" role="alert">{err}</p> : <p className="mt-rhelp mt-rhelp-ok">{helper ? `${helper} · עד ${maxDays} ימים בבחירה` : ''}</p>}
+        <div className="mt-popfoot">
+          <Button variant="primary" size="sm" onClick={apply}>{applyLabel}</Button>
+          {onClear && <Button variant="text" size="sm" className="mt-clear" disabled={clearDisabled} onClick={onClear}>נקה</Button>}
+        </div>
+        {footnote}
+      </div>
+    );
+  }
   return (
     <div className={embedded ? `mt-rangebody ${className}`.trim() : `mt-vpop mt-rangepop ${className}`.trim()} ref={box} role={embedded ? undefined : 'dialog'} aria-label={embedded ? undefined : title}
       onKeyDown={embedded ? undefined : (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onCancel(); } }}>

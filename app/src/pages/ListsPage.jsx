@@ -10,7 +10,7 @@ import {
 import { buildListCsv, csvFileName, imoLines } from '../lists/export';
 import { buildListsParams, parseListsParams, planTracks, rangeHours } from '../lists/url';
 import { addToolLayers, setToolData } from '../map/layers';
-import { DEFAULT_RANGE, fmtFull, rangeLabel, resolveRange } from '../map/range';
+import { DEFAULT_RANGE, fmtDay, fmtFull, rangeLabel, resolveRange } from '../map/range';
 import { demoTrack } from '../map/route';
 import { buildScene } from '../map/scene';
 import { useUnit } from '../map/units';
@@ -489,9 +489,9 @@ function Level3({ store, list, vessels, q, vq, sort, selId, shown, plan, draftRa
           <RangePopover embedded range={{ ...resolveRange(draftRange), preset: draftRange.preset ?? null }} onApply={applyRange} onCancel={closeDrawer} applyLabel="הצג"
             onClear={clearRoutes} clearDisabled={!shown} blockReason={null}
             footnote={<>
-              <p className="ip-foot">נתוני דמה</p>
               {shown && plan.over > 0 && <p className="ip-foot">מוצגים מסלולים ל-<Num>10</Num> הכלים הראשונים ברשימה<SpecNote>הצעה</SpecNote></p>}
               {shown && plan.noData.length > 0 && <p className="ip-foot"><Num>{plan.noData.length}</Num> כלים בלי מסלול<SpecNote>הצעה</SpecNote></p>}
+              <div className="ip-status"><span>{shown ? <>מוצג: מסלולים · <Num>{fmtDay(shown.from)}</Num> – <Num>{fmtDay(shown.to)}</Num></> : ''}</span><span>נתוני דמה</span></div>
             </>} />
         </InlinePanel>
       ) : null)}>

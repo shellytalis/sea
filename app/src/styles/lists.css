@@ -143,3 +143,16 @@ button.lists-crumb:hover { text-decoration: underline; }
 /* עמודת הפעולות (חץ פירוט + הסרה): רחבה מספיק לשני כפתורים של 32px, עם ריפוד מצומצם, כדי שהתא (overflow: hidden) לא יחתוך אותם */
 .lists-table th:last-child, .lists-table td:last-child { padding-inline: var(--space-1); }
 .lists-table td:last-child .lists-actcell { display: flex; justify-content: flex-end; }
+
+/* מגירת טווח (12יא): גריד תווית / תאריך / שעה, שדה תאריך כשדה, שורת עזר ושורת מצב */
+.ip-range .mt-rgrid { display: grid; grid-template-columns: 36px 1fr 84px; align-items: center; gap: var(--space-2); }
+.ip-range .mt-rlabel { font-size: var(--fs-sm); color: var(--text-secondary); }
+.ip-range .mt-datefield { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); cursor: pointer; text-align: start; }
+.ip-range .mt-datefield svg { color: var(--text-secondary); flex: none; }
+.ip-range .mt-datefield.on { border-color: var(--accent); }
+.ip-range .mt-rgrid .ui-input { min-width: 0; }
+.ip-range .mt-rhelp { margin: 0; font-size: var(--fs-xs); line-height: var(--lh-xs); }
+.ip-range .mt-rhelp-ok { color: var(--text-secondary); min-height: var(--lh-xs); }
+.ip-range .mt-popfoot .mt-clear { border: 0 !important; background: none; }
+.ip-range .mt-popfoot .mt-clear:disabled { opacity: 1; color: var(--text-secondary); cursor: default; }
+.ip-status { display: flex; justify-content: space-between; gap: var(--space-2); padding-block-start: var(--space-2); border-block-start: 1px solid var(--border-subtle); font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-secondary); }

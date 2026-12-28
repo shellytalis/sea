@@ -181,28 +181,44 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   await click(p, 'טווח תאריכים להצגת מסלולים'); await wait(300);
   ok(!!(await p.$('.ip')) && (await text(p, '.ip .mt-popfoot button')) === 'הצג' && !(await p.$('.ip .mt-cal')) && !(await p.$('.lists-rangerow')), `${tag} מגירת טווח: "הצג", בלי לוח שנה פתוח, בלי שורת סטטוס`);
   ok((await p.$eval('.ip .mt-clear', (e) => e.disabled)), `${tag} "נקה" מושבת כשאין מסלולים`);
+  ok((await p.$$eval('.ip .mt-presets button', (b) => b.map((x) => x.textContent.trim()))).join('|') === '24 שעות|7 ימים|30 ימים|מותאם' && (await p.$$eval('.ip .mt-presets button[aria-pressed=true]', (b) => b.length)) === 1, `${tag} צ'יפים: 24 שעות / 7 ימים / 30 ימים / מותאם, אחד נבחר`);
+  ok(await p.$eval('.ip .mt-clear', (e) => { const c = getComputedStyle(e); return c.opacity === '1' && c.borderTopWidth === '0px' && c.color !== 'rgba(0, 0, 0, 0)'; }), `${tag} "נקה" מושבת: ghost, בלי opacity ובלי מסגרת`);
+  ok((await p.$$eval('.ip .mt-rgrid > *', (c) => c.length)) === 6 && !!(await p.$('.ip .mt-datefield svg')) && /^\d+ (ימים|שעות) · עד 30 ימים בבחירה$/.test(await text(p, '.ip .mt-rhelp')), `${tag} שתי שורות גריד (תווית/תאריך/שעה), אייקון לוח שנה ושורת עזר`);
+  ok(/^נתוני דמה$/.test(await text(p, '.ip .ip-status span:last-child')) && (await text(p, '.ip .ip-status span:first-child')) === '', `${tag} שורת מצב: ריקה בלי מסלולים, "נתוני דמה" בקצה`);
+  await p.click('.ip .mt-presets button:nth-child(2)'); await wait(100);
+  ok(/^7 ימים · עד 30 ימים בבחירה$/.test(await text(p, '.ip .mt-rhelp')) && (await p.$eval('.ip .mt-presets button:nth-child(2)', (b) => b.getAttribute('aria-pressed'))) === 'true', `${tag} בחירת "7 ימים" מעדכנת צ'יפ ושורת עזר`);
+  await setTime(p, 0, '10:00'); await wait(100);
+  ok((await p.$eval('.ip .mt-presets button:nth-child(4)', (b) => b.getAttribute('aria-pressed'))) === 'true' && (await p.$eval('.ip .mt-presets button:nth-child(2)', (b) => b.getAttribute('aria-pressed'))) === 'false', `${tag} עריכה ידנית מעבירה ל"מותאם"`);
+  await p.click('.ip .mt-presets button:nth-child(3)'); await p.click('.ip .mt-presets button:nth-child(4)'); await wait(100);
+  ok((await p.evaluate(() => document.activeElement?.getAttribute('data-rfield'))) === 'from' && (await p.$eval('.ip .mt-presets button:nth-child(4)', (b) => b.getAttribute('aria-pressed'))) === 'true', `${tag} "מותאם" משאיר ערכים וממקד את "מ-"`);
+  await setTime(p, 0, '00:00'); await p.click('.ip .mt-datefield[data-rfield=from]'); await wait(100);
+  { const days = await p.$$eval('.ip .mt-cal-day:not(:disabled)', (d) => d.length); await p.click('.ip .mt-cal-head button:first-child'); await wait(100); await p.click('.ip .mt-cal-day:not(:disabled)'); await wait(100);
+    ok(/הטווח המרבי הוא 30 יום/.test(await text(p, '.ip [role=alert]')) && !(await p.$eval('.ip .mt-popfoot button', (e) => e.disabled)) && days > 0, `${tag} חריגה מ-30 יום: הודעת שגיאה (role=alert), "הצג" לא מושבת`); }
+  await p.click('.ip .mt-presets button:nth-child(1)'); await wait(100);
   const rp = await p.evaluate(() => { const r = document.querySelector('.ip').getBoundingClientRect(); const pn = document.querySelector('.lists-panel').getBoundingClientRect(); const rows = [...document.querySelectorAll('.lists-table tbody tr:not(.lists-detail)')].filter((x) => x.getBoundingClientRect().bottom <= innerHeight).length; return { l: r.left, r: r.right, h: Math.round(r.height), ph: Math.round(pn.height), rows }; });
   ok(rp.l >= 0 && rp.h <= rp.ph * 0.45 + 1, `${tag} המגירה בתוך הפאנל ועד 45% מגובהו (${rp.h}/${rp.ph}); שורות טבלה גלויות: ${rp.rows}`);
   await p.screenshot({ path: `${out}/stage12i-${w}-range-before.png` });
-  await p.click('.ip .mt-rfield-day'); await wait(200);
+  await p.click('.ip .mt-datefield[data-rfield=from]'); await wait(200);
   const calH = await p.evaluate(() => { const r = document.querySelector('.ip').getBoundingClientRect(); const pn = document.querySelector('.lists-panel').getBoundingClientRect(); const rows = [...document.querySelectorAll('.lists-table tbody tr:not(.lists-detail)')].filter((x) => x.getBoundingClientRect().bottom <= innerHeight).length; return { h: Math.round(r.height), ph: Math.round(pn.height), cal: !!document.querySelector('.ip .mt-cal'), rows }; });
   ok(calH.cal && calH.h <= calH.ph * 0.45 + 1, `${tag} לוח שנה נפתח בפוקוס על תאריך, המגירה ≤45% (${calH.h}/${calH.ph}); שורות גלויות: ${calH.rows}`);
   await p.screenshot({ path: `${out}/stage12i-${w}-range-calendar.png` });
   await p.keyboard.press('Escape'); await wait(200);
   ok(!(await p.$('.ip')) && (await p.evaluate(() => document.activeElement?.getAttribute('aria-label'))) === 'טווח תאריכים להצגת מסלולים', `${tag} Esc סוגר ומחזיר פוקוס`);
   await click(p, 'טווח תאריכים להצגת מסלולים'); await wait(200);
-  await p.click('.ip .mt-rfield-day'); await wait(150);
-  await p.click('.ip .mt-cal-day:not(:disabled)'); await p.click('.ip .mt-rfield:nth-child(2) .mt-rfield-day'); await p.click('.ip .mt-cal-day:not(:disabled)');
+  await p.click('.ip .mt-datefield[data-rfield=from]'); await wait(150);
+  await p.click('.ip .mt-cal-day:not(:disabled)'); await p.click('.ip .mt-datefield[data-rfield=to]'); await p.click('.ip .mt-cal-day:not(:disabled)');
   await setTime(p, 0, '23:00'); await setTime(p, 1, '01:00'); await wait(150);
-  ok(await p.$eval('.ip .mt-popfoot button', (e) => e.disabled) && !!(await p.$('.ip [role=alert]')), `${tag} טווח לא תקין: "הצג" מושבת עם הודעה`);
-  await p.click('.ip .mt-presets button:nth-child(3)'); await wait(100);
+  ok(!(await p.$eval('.ip .mt-popfoot button', (e) => e.disabled)) && /לפני/.test(await text(p, '.ip [role=alert]')), `${tag} "עד" לפני "מ-": הודעת שגיאה ו"הצג" לא מושבת`);
+  const u0 = p.url(); await p.click('.ip .mt-popfoot button'); await wait(300);
+  ok(p.url() === u0 && (await p.evaluate(() => document.activeElement?.getAttribute('data-rfield'))) === 'to', `${tag} "הצג" עם שגיאה לא מחיל וממקד את השדה הבעייתי`);
+  await p.click('.ip .mt-presets button:nth-child(1)'); await wait(100);
   await p.click('.ip .mt-popfoot button'); await wait(900);
   const u = urlOf(p);
   ok(!!(await p.$('.ip')) && /^\d+$/.test(u.searchParams.get('from') ?? '') && u.searchParams.get('sort') === 'type.asc', `${tag} אחרי "הצג" המגירה נשארת פתוחה, from/to בכתובת ושאר המצב נשמר`);
   ok((await trackCount(p)) === 4 && (await p.$$eval('.lists-table .mt-swatch', (s) => s.length)) === 4 && !(await p.$('.lists-rangerow')), `${tag} רמה 3 + "הצג": מסלול וריבוע צבע לכל כלי, בלי שורת סטטוס`);
-  ok(!(await p.$eval('.ip .mt-clear', (e) => e.disabled)), `${tag} "נקה" פעיל כשיש מסלולים`);
+  ok(!(await p.$eval('.ip .mt-clear', (e) => e.disabled)) && /^מוצג: מסלולים · \d\d\.\d\d – \d\d\.\d\d$/.test(await text(p, '.ip .ip-status span:first-child')), `${tag} "נקה" פעיל ושורת מצב "מוצג: מסלולים · טווח"`);
   await p.screenshot({ path: `${out}/stage12i-${w}-range-after.png` });
-  await p.click('.ip .mt-presets button:nth-child(4)'); await p.click('.ip .mt-popfoot button'); await wait(900);
+  await p.click('.ip .mt-presets button:nth-child(2)'); await p.click('.ip .mt-popfoot button'); await wait(900);
   ok(!!(await p.$('.ip')) && (await trackCount(p)) === 4 && /^\d+$/.test(urlOf(p).searchParams.get('to') ?? ''), `${tag} שינוי טווח ו"הצג" שוב מעדכן`);
   const zoom0 = await p.evaluate(() => window.__seaMap.getZoom());
   await p.click('.ip .mt-clear'); await wait(500);
@@ -258,7 +274,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   // × מנקה
   await p.click('button[aria-label^="טווח תאריכים"]'); await wait(300); await p.click('.ip .mt-clear'); await wait(500);
   ok((await trackCount(p)) === 0 && !urlOf(p).searchParams.has('from'), `${tag} "נקה" מנקה מסלולים`);
-  await p.click('.ip .mt-presets button:nth-child(3)'); await p.click('.ip .mt-popfoot button'); await wait(900);
+  await p.click('.ip .mt-presets button:nth-child(1)'); await p.click('.ip .mt-popfoot button'); await wait(900);
   await click(p, 'מעקב שוטף'); await wait(800);
   ok((await trackCount(p)) === 0 && (await crumbs(p)).length === 2, `${tag} עלייה מרמה 3 לרמה 2 מנקה מסלולים; "הצג" רק ברמה 3`);
   // אחורה בדפדפן
@@ -355,7 +371,7 @@ await p.keyboard.press('Escape');
 const n = parseInt((await cnt(p)).replace(/\D/g, ''), 10);
 ok(n >= 12, `רשימה גדולה: ${n} כלים`);
 await click(p, 'טווח תאריכים להצגת מסלולים'); await wait(200);
-await p.click('.ip .mt-presets button:nth-child(5)'); await p.click('.ip .mt-popfoot button'); await wait(1200);
+await p.click('.ip .mt-presets button:nth-child(2)'); await p.click('.ip .mt-popfoot button'); await wait(1200);
 ok((await trackCount(p)) === 10 && /10 הכלים הראשונים/.test(await text(p, '.ip-foot:nth-of-type(2)') ?? '') || /10 הכלים הראשונים/.test(await text(p, '.ip')), `${n} כלים: מסלולים ל-10 הראשונים והערה`);
 await p.screenshot({ path: `${out}/stage12h-1366-9-over10.png` });
 await p.close();
@@ -491,6 +507,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   const p0 = await b.newPage(); await p0.setViewport({ width: 1366, height: 768 });
   await p0.goto(`${base}/`, { waitUntil: 'networkidle0' }); await wait(800);
   ok(!(await p0.$('.mt-rangebody')) && !(await p0.$('.ip')), 'Home: ה-toolbar של המפה ללא שינוי');
+  { const bt = await p0.$('.mt-datebtn'); if (bt) { await bt.click(); await wait(300); ok((await p0.$$eval('.mt-presets button', (x) => x.length)) === 6 && !(await p0.$('.mt-datefield')) && !!(await p0.$('.mt-fields')), 'Home: RangePopover במפה ללא שינוי (6 קיצורים, שדות כרטיס)'); } }
   await p0.close();
 }
 await b.close();

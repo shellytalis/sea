@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CalendarRange, Check, ChevronLeft, Copy, Download, Focus, Folder, List as ListIcon, MapPinned, Pencil, Plus, Ship, Trash2, X } from 'lucide-react';
 import MapView from '../components/MapView';
@@ -103,31 +103,27 @@ function Row({ icon: Icon, name, meta, dataKey, onOpen, onRename, onDelete, kind
 const countText = (n, one, many) => <><Num>{n}</Num> {n === 1 ? one : many}</>;
 const folderSub = (s) => <>{countText(s.lists, 'רשימה', 'רשימות')} · {countText(s.vessels, 'כלי', 'כלים')}</>;
 
-/** שלד משותף לשלוש הרמות: נתיב (2-3), שורת חיפוש עם + בקצה, שורת ספירה עם פעולות, ותוכן שגולל לבדו */
-function Skeleton({ crumbs, search, tab, removed, add, groups = [], extra, children }) {
+/** שלד משותף לשלוש הרמות: נתיב (2-3) / חיפוש / כותרת מקטע (שם, ספירה, פעולות) / תוכן שגולל לבדו */
+function Skeleton({ crumbs, search, title, count, action, toolbar, removed, extra, children }) {
   const id = useId();
   return (
     <>
       {crumbs}
       <div className="lists-searchrow">{search}</div>
-      <div className="lists-count">
-        <div role="tablist" aria-label="תוכן הרמה" className="ui-tablist lists-tablist">
-          <button type="button" role="tab" id={`${id}-t`} aria-selected="true" aria-controls={`${id}-p`} tabIndex={0}>{tab}</button>
-        </div>
+      <div className="lists-sechead">
+        <h3 id={`${id}-h`} className="lists-sectitle" tabIndex={-1}>{title} (<Num className="sec">{count}</Num>)</h3>
         {removed}
+        {action && <div className="lists-sechead-act">{action}</div>}
+        {toolbar && <RovingBar label="פעולות הרשימה">{toolbar}</RovingBar>}
       </div>
-      <CommandBar>
-        <div className="lists-group-a">{add}</div>
-        {groups.map((g, i) => <Fragment key={i}><span className="lists-sep" aria-hidden="true" />{g}</Fragment>)}
-      </CommandBar>
       {extra}
-      <div className="lists-scroll" role="tabpanel" id={`${id}-p`} aria-labelledby={`${id}-t`}>{children}</div>
+      <div className="lists-scroll" role="region" aria-labelledby={`${id}-h`}>{children}</div>
     </>
   );
 }
 
-/** שורת פקודות: toolbar עם roving tabindex; חיצים (ב-RTL שמאלה מתקדם) ו-Home/End, ו-Tab יוצא מהשורה */
-function CommandBar({ children }) {
+/** קבוצת אייקונים (toolbar) עם roving tabindex: חיצים (ב-RTL שמאלה מתקדם) ו-Home/End, ו-Tab יוצא מהשורה */
+function RovingBar({ label, children }) {
   const ref = useRef(null);
   const cur = useRef(0);
   const items = () => [...ref.current.querySelectorAll('button.ib')];
@@ -146,12 +142,12 @@ function CommandBar({ children }) {
     e.preventDefault();
     all[(next + all.length) % all.length].focus();
   };
-  return <div ref={ref} className="lists-cmdbar lists-actions" role="toolbar" aria-label="פעולות" onFocus={onFocus} onKeyDown={onKey}>{children}</div>;
+  return <div ref={ref} className="lists-actions" role="toolbar" aria-label={label} onFocus={onFocus} onKeyDown={onKey}>{children}</div>;
 }
 
-/** כפתור ההוספה: הכפתור היחיד במבטא, הראשון בשורת הפקודות */
-function AddButton({ label, ...rest }) {
-  return <IconButton icon={Plus} size="sm" variant="primary" label={label} {...rest} />;
+/** כפתור מתויג בכותרת המקטע (רמות 1 ו-2) */
+function AddButton({ label, onClick }) {
+  return <Button size="sm" icon={<Plus size={16} aria-hidden="true" />} onClick={onClick}>{label}</Button>;
 }
 
 /** תוצאות חיפוש כלליות (רמות 1 ו-2): מקובצות לתיקיות / רשימות / כלים, כל אחת עם ספירה */
@@ -182,10 +178,10 @@ function Level1({ store, q, clearQ, patch, openFolder, openList, openVessel, ask
   return (
     <Skeleton crumbs={crumbs}
       search={<SearchField key="l1" value={q} onChange={(v) => patch({ q: v })} label="חיפוש תיקייה, רשימה או כלי" placeholder="חיפוש תיקייה, רשימה או כלי" className="ai-search" />}
-      add={<AddButton label="תיקייה חדשה" onClick={() => ask({ type: 'folder-new' })} />}
-      tab={found ? <>תוצאות (<Num>{resultCount(found)}</Num>)</> : <>תיקיות (<Num>{folders.length}</Num>)</>}>
+      title={found ? 'תוצאות' : 'תיקיות'} count={found ? resultCount(found) : folders.length}
+      action={found ? null : <AddButton label="תיקייה חדשה" onClick={() => ask({ type: 'folder-new' })} />}>
       {found ? <Results found={found} state={state} clearQ={clearQ} openFolder={openFolder} openList={openList} openVessel={openVessel} /> : folders.length === 0 ? (
-        <EmptyState title="אין תיקיות עדיין"><span>לחץ על + כדי ליצור תיקייה לארגון רשימות של כלים.</span></EmptyState>
+        <EmptyState title="אין תיקיות"><span>צור תיקייה חדשה כדי לארגן בה רשימות של כלים.</span></EmptyState>
       ) : (
         <ul className="ai-list lists-ul" aria-label="תיקיות">
           {sorted.map((f) => <Row key={f.id} icon={Folder} kind="תיקייה" name={f.name} dataKey={f.id} sub={folderSub(folderStats(state, f.id))} onOpen={() => openFolder(f.id)}
@@ -204,10 +200,10 @@ function Level2({ store, folder, q, clearQ, patch, openFolder, openList, openVes
   return (
     <Skeleton crumbs={crumbs}
       search={<SearchField key={`l2-${folder.id}`} value={q} onChange={(v) => patch({ q: v })} label="חיפוש תיקייה, רשימה או כלי" placeholder="חיפוש תיקייה, רשימה או כלי" className="ai-search" />}
-      add={<AddButton label="רשימה חדשה" onClick={() => ask({ type: 'list-new' })} />}
-      tab={found ? <>תוצאות (<Num>{resultCount(found)}</Num>)</> : <>רשימות (<Num>{all.length}</Num>)</>}>
+      title={found ? 'תוצאות' : 'רשימות'} count={found ? resultCount(found) : all.length}
+      action={found ? null : <AddButton label="רשימה חדשה" onClick={() => ask({ type: 'list-new' })} />}>
       {found ? <Results found={found} state={state} clearQ={clearQ} openFolder={openFolder} openList={openList} openVessel={openVessel} /> : all.length === 0 ? (
-        <EmptyState title="אין רשימות בתיקייה"><span>לחץ על + כדי ליצור רשימה ולהוסיף אליה כלים.</span></EmptyState>
+        <EmptyState title="אין רשימות בתיקייה"><span>צור רשימה חדשה כדי להוסיף אליה כלים.</span></EmptyState>
       ) : (
         <ul className="ai-list lists-ul" aria-label={`רשימות בתיקייה ${folder.name}`}>
           {all.map((l) => <Row key={l.id} icon={ListIcon} kind="רשימה" name={l.name} dataKey={l.id} meta={countText(l.ids.length, 'כלי', 'כלים')} onOpen={() => openList(l.id)}
@@ -228,7 +224,7 @@ function AddVesselPop({ list, store }) {
   const btn = useRef(null);
   const listId = useId();
   const qq = lower(query.trim());
-  const results = useMemo(() => (qq ? ALL_VESSELS.filter((v) => lower(v.name).includes(qq) || v.imo.includes(qq) || v.mmsi.includes(qq)).slice(0, MAX_RESULTS) : []), [qq]);
+  const results = useMemo(() => (qq.length >= 2 ? ALL_VESSELS.filter((v) => lower(v.name).includes(qq) || v.imo.includes(qq) || v.mmsi.includes(qq)).slice(0, MAX_RESULTS) : []), [qq]);
   const close = useCallback(() => { setOpen(false); setQuery(''); setAdded([]); setMsg(''); btn.current?.focus(); }, []);
   const add = (v) => {
     if (list.ids.includes(v.id)) return;
@@ -240,13 +236,14 @@ function AddVesselPop({ list, store }) {
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((i) => (i - 1 + results.length) % results.length); }
     else if (e.key === 'Enter') { e.preventDefault(); add(results[Math.min(active, results.length - 1)]); }
   };
-  const anchor = <AddButton buttonRef={btn} label="הוספת כלי" aria-haspopup="dialog" aria-expanded={open} onClick={() => (open ? close() : setOpen(true))} />;
+  const anchor = <IconButton icon={Plus} size="sm" className="accent" buttonRef={btn} label="הוספת כלי" aria-haspopup="dialog" aria-expanded={open} onClick={() => (open ? close() : setOpen(true))} />;
   return (
     <Popover open={open} onClose={close} anchor={anchor} className="lists-addpop" panelProps={{ role: 'dialog', 'aria-label': 'הוספת כלי לרשימה' }}>
+      <div className="lists-addhead"><strong title={list.name}>הוספת כלי לרשימה <span className="lists-addhead-name">{list.name}</span></strong><Button variant="icon" size="sm" aria-label="סגירה" title="סגירה" onClick={close}><X size={16} aria-hidden="true" /></Button></div>
       <input type="search" className="ui-input" autoFocus autoComplete="off" aria-label="חיפוש כלי להוספה" placeholder="שם כלי, IMO או MMSI" value={query}
         role="combobox" aria-expanded="true" aria-controls={listId} aria-activedescendant={results.length ? `${listId}-${active}` : undefined}
         onChange={(e) => { setQuery(e.target.value); setActive(0); }} onKeyDown={onKey} />
-      {!qq ? <p className="lists-addhint">הקלד שם, IMO או MMSI</p> : results.length === 0 ? <p className="lists-addhint">לא נמצאו כלים</p> : (
+      {qq.length < 2 ? (qq.length === 1 ? <p className="lists-addhint">הקלד לפחות 2 תווים</p> : null) : results.length === 0 ? <p className="lists-addhint">לא נמצאו כלים</p> : (
         <ul className="lists-addlist" id={listId} role="listbox" aria-label="תוצאות">
           {results.map((v, i) => {
             const has = list.ids.includes(v.id);
@@ -254,8 +251,7 @@ function AddVesselPop({ list, store }) {
             return (
               <li key={v.id} id={`${listId}-${i}`} role="option" aria-selected={i === active} aria-disabled={has || undefined} data-vessel={v.id}
                 className={`lists-addopt${i === active ? ' active' : ''}${has ? ' disabled' : ''}`} onMouseDown={(e) => e.preventDefault()} onClick={() => add(v)}>
-                <span className="lists-addname"><Ltr>{v.name}</Ltr></span>
-                <Mono className="sec">{v.imo}</Mono>
+                <span className="lists-addname"><strong><Ltr>{v.name}</Ltr></strong><Mono className="sec">{v.imo}</Mono></span>
                 <span className="sec lists-addflag">{v.flag}</span>
                 {has && <span className="lists-addstate">{just ? <><Check size={16} aria-hidden="true" /> נוסף לרשימה</> : 'כבר ברשימה'}</span>}
               </li>
@@ -293,7 +289,7 @@ function Level3({ store, list, vessels, q, sort, selId, shown, plan, draftRange,
   // ריבוע הצבע: רק כשמסלולים מוצגים, ורק לכלי שמציירים לו מסלול (הצבע לפי המיקום ברשימה, לא לפי המיון)
   const colorById = useMemo(() => new Map(shown ? plan.tracked.map((t) => [t.vessel.id, t.vi]) : []), [shown, plan]);
   const columns = [
-    { id: 'name', label: 'שם הכלי', weight: 36, sort: true, render: (r) => (
+    { id: 'name', label: 'שם הכלי', weight: 42, sort: true, render: (r) => (
       <span className="lists-name">
         {colorById.has(r.vessel.id) && <VesselTag index={colorById.get(r.vessel.id)} />}
         <span className="lists-name-text">
@@ -302,10 +298,10 @@ function Level3({ store, list, vessels, q, sort, selId, shown, plan, draftRange,
         </span>
       </span>
     ) },
-    { id: 'flag', label: 'דגל', weight: 26, sort: true, render: (r) => <span className="lists-cut" title={r.vessel.flag}>{r.vessel.flag}</span> },
+    { id: 'flag', label: 'דגל', weight: 22, sort: true, render: (r) => <span className="lists-cut" title={r.vessel.flag}>{r.vessel.flag}</span> },
     { id: 'type', label: 'סוג כלי', weight: 30, sort: true, render: (r) => <Ltr className="lists-cut lists-cut-ltr" title={r.vessel.type}>{r.vessel.type}</Ltr> },
-    { id: 'remove', label: 'הסרה', srLabel: 'הסרה מהרשימה', weight: 8, render: (r) => (
-      <Button variant="icon" size="sm" aria-label={`הסר את ${r.vessel.name} מהרשימה`} title="הסר מהרשימה" onClick={(e) => { e.stopPropagation(); store.removeVessel(list.id, r.vessel.id); onRemoved(r.vessel.id); }}><X size={16} aria-hidden="true" /></Button>
+    { id: 'remove', label: 'הסרה', srLabel: 'הסרה מהרשימה', weight: 6, render: (r) => (
+      <Button variant="icon" size="sm" className="lists-rm" aria-label={`הסר את ${r.vessel.name} מהרשימה`} title="הסר מהרשימה" onClick={(e) => { e.stopPropagation(); store.removeVessel(list.id, r.vessel.id); onRemoved(r.vessel.id); }}><X size={16} aria-hidden="true" /></Button>
     ) },
   ];
   const toggleSort = (id) => patch({ sort: sort?.id === id ? (sort.dir === 'asc' ? { id, dir: 'desc' } : null) : { id, dir: 'asc' } });
@@ -313,27 +309,24 @@ function Level3({ store, list, vessels, q, sort, selId, shown, plan, draftRange,
   return (
     <Skeleton crumbs={crumbs}
       search={<SearchField key={`l3-${list.id}`} value={q} onChange={(v) => patch({ q: v })} label="סינון הטבלה" placeholder="סינון הטבלה (שם, IMO, MMSI)" className="ai-search" />}
-      add={<AddVesselPop list={list} store={store} />}
-      tab={<>כלים (<Num>{s ? <>{rows.length}/{vessels.length}</> : vessels.length}</Num>)</>}
+      title="כלים" count={s ? `${rows.length}/${vessels.length}` : vessels.length}
       removed={<span className="lists-removed" role="status">{removedMsg}</span>}
-      groups={[
-        <div key="map" className="lists-group-b">
-          <div className="lists-range">
-            <IconButton icon={CalendarRange} size="sm" label="טווח תאריכים להצגת מסלולים" buttonRef={rangeBtn} pressed={!!shown && !empty} aria-haspopup="dialog" aria-expanded={pop}
-              {...off} onClick={() => setPop((p) => !p)} />
-            {pop && !empty && (
-              <RangePopover range={{ ...resolveRange(draftRange), preset: draftRange.preset ?? null }} onApply={applyRange} onCancel={closePop} applyLabel="הצג"
-                title="טווח תאריכים להצגת מסלולים" blockReason={null} className="lists-rangepop" />
-            )}
-          </div>
-          <IconButton icon={Focus} size="sm" label="התמקדות בכל הכלים" {...off} onClick={onFit} />
-          <IconButton icon={MapPinned} size="sm" label="פתיחה במפה הראשית" {...off} onClick={onMain} />
-        </div>,
-        <div key="data" className="lists-group-c">
-          <IconButton icon={Download} size="sm" label="ייצוא CSV" {...off} onClick={onExport} />
-          <IconButton icon={Copy} size="sm" label="העתקת מספרי IMO" {...off} onClick={onCopy} />
-        </div>,
-      ]}
+      toolbar={<>
+        <AddVesselPop list={list} store={store} />
+        <IconButton icon={Download} size="sm" label="ייצוא CSV" {...off} onClick={onExport} />
+        <IconButton icon={Copy} size="sm" label="העתקת מספרי IMO" {...off} onClick={onCopy} />
+        <span className="lists-sep" aria-hidden="true" />
+        <div className="lists-range">
+          <IconButton icon={CalendarRange} size="sm" label="טווח תאריכים להצגת מסלולים" buttonRef={rangeBtn} pressed={!!shown && !empty} aria-haspopup="dialog" aria-expanded={pop}
+            {...off} onClick={() => setPop((p) => !p)} />
+          {pop && !empty && (
+            <RangePopover range={{ ...resolveRange(draftRange), preset: draftRange.preset ?? null }} onApply={applyRange} onCancel={closePop} applyLabel="הצג"
+              title="טווח תאריכים להצגת מסלולים" blockReason={null} className="lists-rangepop" />
+          )}
+        </div>
+        <IconButton icon={Focus} size="sm" label="התמקדות בכל הכלים" {...off} onClick={onFit} />
+        <IconButton icon={MapPinned} size="sm" label="פתיחה במפה הראשית" {...off} onClick={onMain} />
+      </>}
       extra={shown && (
         <div className="lists-rangerow">
           <span className="lists-rangechip">
@@ -346,7 +339,7 @@ function Level3({ store, list, vessels, q, sort, selId, shown, plan, draftRange,
         </div>
       )}>
       {vessels.length === 0 ? (
-        <EmptyState title="הרשימה ריקה"><span>לחץ על + כדי להוסיף כלים.</span></EmptyState>
+        <EmptyState title="הרשימה ריקה"><span>הוסף כלים בלחיצה על +.</span></EmptyState>
       ) : rows.length === 0 ? (
         <EmptyState title="לא נמצאו כלים"><span>הסר את הסינון כדי לראות את כל הכלים ברשימה.</span></EmptyState>
       ) : (
@@ -393,7 +386,7 @@ export default function ListsPage() {
     const k = focusReq.key;
     if (!k) return;
     focusReq.key = null;
-    const el = k === 'title' ? (document.querySelector('.lists-panel .lists-crumb.current') ?? document.querySelector('.lists-panel .lists-searchrow input')) : document.querySelector(`[data-key="${k}"]`);
+    const el = k === 'title' ? (document.querySelector('.lists-panel .lists-crumb.current') ?? document.querySelector('.lists-panel .lists-sectitle')) : document.querySelector(`[data-key="${k}"]`);
     if (!el) return;
     if (!kbd.current) { el.setAttribute('data-noring', ''); el.addEventListener('blur', () => el.removeAttribute('data-noring'), { once: true }); } // פוקוס תוכנתי אחרי לחיצת עכבר: בלי טבעת
     el.focus();

@@ -138,7 +138,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   const cut = await p.$eval('.lists-cut-ltr', (e) => { const c = getComputedStyle(e); return { dir: c.direction, to: c.textOverflow }; });
   ok(cut.dir === 'ltr' && cut.to === 'ellipsis' && (await p.$eval('.lists-cut-ltr', (e) => e.getAttribute('title').length > 0)), `${tag} עמודת סוג כלי: ltr עם ellipsis בסוף ו-title (${JSON.stringify(cut)})`);
   const cw = await p.$$eval('.lists-table col', (c) => c.map((x) => parseFloat(x.getAttribute('width'))));
-  ok(Math.abs(cw[0] - 38) < 1.5 && Math.abs(cw[1] - 24) < 1.5 && Math.abs(cw[2] - 26) < 1.5 && Math.abs(cw[3] - 12) < 1.5, `${tag} רוחבי עמודות ~38/24/26/12 (${cw.join(', ')})`);
+  ok(Math.abs(cw[0] - 36) < 1.5 && Math.abs(cw[1] - 20) < 1.5 && Math.abs(cw[2] - 25) < 1.5 && Math.abs(cw[3] - 19) < 1.5, `${tag} רוחבי עמודות ~36/20/25/19 (${cw.join(', ')})`);
   const h3 = await heights(p);
   ok(h3.search === h1.search && h3.count === h1.count && h3.cmd === h1.cmd, `${tag} גבהי חיפוש וספירה ברמה 3 זהים לרמה 1 (${JSON.stringify(h3)})`);
   ok(!!(await p.$('button[aria-label="הסר את NORDIC AURORA מהרשימה"]')) && (await (async () => { await p.focus('button[aria-label="הסר את NORDIC AURORA מהרשימה"]'); return p.$eval('button[aria-label="הסר את NORDIC AURORA מהרשימה"]', (b) => getComputedStyle(b.parentElement).opacity); })()) === '1' && !!(await p.$('.lists-imo')), `${tag} כפתורי הפעולות גלויים בפוקוס ו-IMO בשורה משנית`);
@@ -436,6 +436,10 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   // פירוט שורה: סיבה, נוסף על ידי, תאריך
   const cv = 'button[aria-label^="פירוט PACIFIC LOTUS"]';
   ok(!(await p.$('.lists-noterow')) && !(await p.$('button[aria-label^="הוספת הערה"]')) && (await p.$eval(cv, (b) => getComputedStyle(b).opacity)) === '1' && (await p.$eval(cv, (b) => b.getAttribute('aria-expanded'))) === 'false', `${tag} אין שורת הערה; חץ הפירוט תמיד גלוי וסגור`);
+  const vis = await p.$$eval('.lists-chev', (bs) => bs.map((b) => { const r = b.getBoundingClientRect(); const td = b.closest('td').getBoundingClientRect(); const pn = document.querySelector('.lists-panel').getBoundingClientRect(); const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.width > 0 && r.left >= td.left - 0.5 && r.right <= td.right + 0.5 && r.left >= pn.left && r.right <= pn.right && !!el && b.contains(el); }));
+  ok(vis.length === 4 && vis.every(Boolean), `${tag} חץ הפירוט גלוי באמת בכל שורה: בתוך התא והפאנל, ונקלט בלחיצה (${vis.join()})`);
+  await p.focus('.lists-rm');
+  ok(await p.$eval('.lists-rm', (b) => { const r = b.getBoundingClientRect(); const td = b.closest('td').getBoundingClientRect(); const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.left >= td.left - 0.5 && r.right <= td.right + 0.5 && b.contains(el) && getComputedStyle(b).opacity === '1'; }), `${tag} כפתור ההסרה בפוקוס גלוי ובתוך התא`);
   await p.click(cv); await p.click('button[aria-label^="פירוט NORDIC AURORA"]'); await wait(200);
   ok((await p.$$('.lists-detail')).length === 2 && (await p.$eval(cv, (b) => b.getAttribute('aria-expanded'))) === 'true' && !urlOf(p).search.includes('open'), `${tag} פירוט נפתח בכמה שורות במקביל, ולא ב-URL`);
   const dt = await p.$$eval('.lists-detail', (d) => d.map((x) => [...x.querySelectorAll('dt')].map((t) => t.textContent.trim()).join('|') + '#' + x.querySelector('dd .lists-reason')?.textContent.trim()));

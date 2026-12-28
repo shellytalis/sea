@@ -140,3 +140,6 @@ button.lists-crumb:hover { text-decoration: underline; }
 .ip-picked-text { min-width: 0; overflow-wrap: anywhere; font-size: var(--fs-sm); }
 .ip-pick { width: 100%; background: none; border: 0; padding-block: 0; text-align: start; color: inherit; cursor: pointer; font: inherit; }
 .ip-pick:hover { background: var(--surface); }
+/* עמודת הפעולות (חץ פירוט + הסרה): רחבה מספיק לשני כפתורים של 32px, עם ריפוד מצומצם, כדי שהתא (overflow: hidden) לא יחתוך אותם */
+.lists-table th:last-child, .lists-table td:last-child { padding-inline: var(--space-1); }
+.lists-table td:last-child .lists-actcell { display: flex; justify-content: flex-end; }

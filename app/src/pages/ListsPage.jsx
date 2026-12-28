@@ -419,7 +419,7 @@ function Level3({ store, list, vessels, q, vq, sort, selId, shown, plan, draftRa
     if (r.ok) notify('הסיבה נשמרה');
   };
   const columns = [
-    { id: 'name', label: 'שם הכלי', weight: 38, sort: true, render: (r) => (
+    { id: 'name', label: 'שם הכלי', weight: 36, sort: true, render: (r) => (
       <span className="lists-name">
         {colorById.has(r.vessel.id) && <VesselTag index={colorById.get(r.vessel.id)} />}
         <span className="lists-name-text">
@@ -428,9 +428,9 @@ function Level3({ store, list, vessels, q, vq, sort, selId, shown, plan, draftRa
         </span>
       </span>
     ) },
-    { id: 'flag', label: 'דגל', weight: 24, sort: true, render: (r) => <span className="lists-cut" title={r.vessel.flag}>{r.vessel.flag}</span> },
-    { id: 'type', label: 'סוג כלי', weight: 26, sort: true, render: (r) => <Ltr className="lists-cut lists-cut-ltr" title={r.vessel.type}>{r.vessel.type}</Ltr> },
-    { id: 'remove', label: 'פעולות', srLabel: 'פעולות', weight: 12, render: (r) => {
+    { id: 'flag', label: 'דגל', weight: 20, sort: true, render: (r) => <span className="lists-cut" title={r.vessel.flag}>{r.vessel.flag}</span> },
+    { id: 'type', label: 'סוג כלי', weight: 25, sort: true, render: (r) => <Ltr className="lists-cut lists-cut-ltr" title={r.vessel.type}>{r.vessel.type}</Ltr> },
+    { id: 'remove', label: 'פעולות', srLabel: 'פעולות', weight: 19, render: (r) => {
       const open = openIds.has(r.vessel.id);
       return (
         <span className="lists-actcell">

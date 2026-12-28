@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  NAME_MAX, addToList, createFolder, createList, deleteFolder, deleteList, folderOf, folderStats, NOTE_MAX, normalizeState, removeFromList, renameFolder, renameList, setNote,
+  NAME_MAX, addToList, createFolder, createList, deleteFolder, deleteList, folderOf, folderStats, REASON_MAX, DEMO_USER, normalizeState, removeFromList, renameFolder, renameList, setReason,
   searchAll, seedState, sortedFolders, validateFolderName, validateListName, vesselIdsOf,
 } from './model.js';
 import { TRACK_LIMIT, buildListsParams, hasTrackData, parseListsParams, planTracks } from './url.js';
@@ -63,7 +63,7 @@ test('createList / renameList: ייחודיות לפי תיקייה', () => {
   const s = S();
   const c = createList(s, 'f2', 'רשימה ב', 'lx');
   assert.equal(c.ok, true, 'אותו שם בתיקייה אחרת');
-  assert.deepEqual(c.state.lists.at(-1), { id: 'lx', folderId: 'f2', name: 'רשימה ב', ids: [], notes: {} });
+  assert.deepEqual(c.state.lists.at(-1), { id: 'lx', folderId: 'f2', name: 'רשימה ב', ids: [], meta: {} });
   assert.equal(createList(s, 'f1', 'רשימה א').ok, false);
   assert.equal(createList(s, 'nope', 'x').ok, false);
   assert.equal(renameList(s, 'l1', 'רשימה ב').ok, false, 'כפילות בתיקייה');
@@ -198,40 +198,44 @@ test('buildListCsv: כותרות, מרכאות ופסיקים בשמות, MMSI �
     { id: 'v1', name: 'SEA "STAR", I', imo: '9487231', mmsi: '000123456', flag: 'נורווגיה', type: 'Crude Oil Tanker' },
     { id: 'v2', name: 'B', imo: '9612045', mmsi: '257184000', flag: undefined, type: 'LNG, Carrier' },
   ];
-  const csv = buildListCsv(vs, { v1: 'הערה "א", ב' });
+  const csv = buildListCsv(vs, { v1: { reason: 'סיבה "א", ב', by: 'דנה' } });
   assert.ok(csv.startsWith('\uFEFF'));
   const lines = csv.slice(1).split('\r\n');
   assert.equal(lines.length, 3);
   assert.equal(lines[0], LIST_CSV_COLUMNS.map((c) => `"${c}"`).join(','));
-  assert.equal(lines[1], '"SEA ""STAR"", I","9487231",="000123456","נורווגיה","Crude Oil Tanker","הערה ""א"", ב"');
-  assert.equal(lines[2], '"B","9612045",="257184000","","LNG, Carrier",""');
+  assert.equal(lines[1], '"SEA ""STAR"", I","9487231",="000123456","נורווגיה","Crude Oil Tanker","סיבה ""א"", ב","דנה"');
+  assert.equal(lines[2], '"B","9612045",="257184000","","LNG, Carrier","",""');
   assert.equal(imoLines(vs), '9487231\n9612045');
   assert.equal(imoLines([]), '');
   assert.equal(csvFileName('רשימה: א/ב'), 'רשימה אב.csv');
   assert.equal(csvFileName('  '), 'רשימה.csv');
 });
 
-test('setNote: חיתוך רווחים, ריק מוחק, NOTE_MAX, כלי שלא ברשימה נחסם', () => {
-  const s = S();
-  const a = setNote(s, 'l1', 'v1', '  בדיקה  ');
+test('setReason: חיתוך, ריק, REASON_MAX; by ו-at לא משתנים; כלי שלא ברשימה נחסם', () => {
+  const s = addToList(S(), 'l1', 'v9', { reason: ' ראשונה ', by: 'דנה', at: 1000 }).state;
+  assert.deepEqual(s.lists[0].meta.v9, { reason: 'ראשונה', by: 'דנה', at: 1000 });
+  const a = setReason(s, 'l1', 'v9', '  בדיקה  ');
   assert.equal(a.ok, true);
-  assert.equal(a.state.lists[0].notes.v1, 'בדיקה');
-  assert.equal(setNote(a.state, 'l1', 'v1', '   ').state.lists[0].notes.v1, undefined, 'ריק מוחק');
-  assert.equal(setNote(s, 'l1', 'v1', 'x'.repeat(300)).state.lists[0].notes.v1.length, NOTE_MAX);
-  assert.equal(setNote(s, 'l1', 'v9', 'a').ok, false);
-  assert.equal(setNote(s, 'nope', 'v1', 'a').ok, false);
-  assert.deepEqual(a.state.lists[1].notes ?? {}, {}, 'הערה שייכת לרשימה אחת בלבד');
+  assert.deepEqual(a.state.lists[0].meta.v9, { reason: 'בדיקה', by: 'דנה', at: 1000 });
+  assert.equal(setReason(a.state, 'l1', 'v9', '   ').state.lists[0].meta.v9.reason, '', 'ריק = אין סיבה');
+  assert.equal(setReason(s, 'l1', 'v9', 'x'.repeat(300)).state.lists[0].meta.v9.reason.length, REASON_MAX);
+  assert.equal(addToList(S(), 'l1', 'v8', { reason: 'y'.repeat(300) }).state.lists[0].meta.v8.reason.length, REASON_MAX);
+  assert.equal(setReason(s, 'l1', 'v1x', 'a').ok, false);
+  assert.equal(setReason(s, 'nope', 'v9', 'a').ok, false);
+  assert.equal(addToList(S(), 'l1', 'v7').state.lists[0].meta.v7.by, DEMO_USER, 'ברירת מחדל: משתמש דמה');
 });
 
-test('הערות: הסרת כלי ומחיקת רשימה מוחקות; מיגרציה למצב ישן', () => {
-  const s = setNote(setNote(S(), 'l1', 'v1', 'א').state, 'l2', 'v2', 'ב').state;
-  const r = removeFromList(s, 'l1', 'v1').state;
-  assert.equal(r.lists[0].notes.v1, undefined);
+test('meta: הסרת כלי ומחיקת רשימה מוחקות; מיגרציה מ-notes', () => {
+  const s = addToList(addToList(S(), 'l1', 'v9', { reason: 'א' }).state, 'l2', 'v8', { reason: 'ב' }).state;
+  assert.equal(removeFromList(s, 'l1', 'v9').state.lists[0].meta.v9, undefined);
   assert.equal(deleteList(s, 'l2').state.lists.every((l) => l.id !== 'l2'), true);
-  const old = { folders: S().folders, lists: S().lists.map((l) => ({ ...l })) };
-  const mig = normalizeState({ ...old, lists: [{ ...old.lists[0], notes: { v1: 'א', gone: 'ב' } }, ...old.lists.slice(1)] });
-  assert.deepEqual(mig.lists[0].notes, { v1: 'א' });
-  assert.deepEqual(mig.lists[1].notes, {});
+  const old = S();
+  const mig = normalizeState({ ...old, lists: [{ ...old.lists[0], notes: { v1: 'א', gone: 'ב' } }, ...old.lists.slice(1)] }, 5000);
+  assert.deepEqual(mig.lists[0].meta.v1, { reason: 'א', by: DEMO_USER, at: 5000 });
+  assert.deepEqual(mig.lists[0].meta.v2, { reason: '', by: DEMO_USER, at: 5000 });
+  assert.equal(mig.lists[0].meta.gone, undefined);
+  assert.equal('notes' in mig.lists[0], false);
+  assert.deepEqual(normalizeState(mig, 9999).lists[0].meta.v1.at, 5000, 'מיגרציה חוזרת לא משנה');
 });
 
 test('parseListsParams / buildListsParams: vq רק ברמה 3', () => {

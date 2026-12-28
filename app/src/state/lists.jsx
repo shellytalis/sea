@@ -1,13 +1,15 @@
 import { createContext, useContext, useMemo, useRef, useState } from 'react';
 import { FOLDER_SEED } from '../data/lists';
 import { EXTRA_VESSELS, VESSELS } from '../data/vessels';
-import { addToList, createFolder, createList, deleteFolder, deleteList, removeFromList, renameFolder, renameList, normalizeState, seedState, setNote } from '../lists/model';
+import { addToList, createFolder, createList, deleteFolder, deleteList, removeFromList, renameFolder, renameList, normalizeState, seedState, setReason } from '../lists/model';
 
 /**
  * תיקיות ורשימות כלי שיט (שלבים 12 ו-12ב): state ברמת האפליקציה, בזיכרון בלבד (לא נשמר ברענון).
  * נזרע מ-data/lists.js ומ-vessel.lists. הפעולות מחזירות { ok, error?, id? }; הלוגיקה עצמה ב-lists/model.js (טהורה, עם בדיקות).
  */
 const Ctx = createContext(null);
+// המשתמש המחובר באפליקציה הוא קבוע דמה (כמו בכותרת העליונה); אין עדיין מקור משותף
+const CURRENT_USER = 'דנה כהן';
 
 export function ListsProvider({ children }) {
   const [state, setState] = useState(() => normalizeState(seedState(FOLDER_SEED, [...VESSELS, ...EXTRA_VESSELS])));
@@ -29,9 +31,9 @@ export function ListsProvider({ children }) {
       createList: (folderId, name) => run((s) => createList(s, folderId, name)),
       renameList: (id, name) => run((s) => renameList(s, id, name)),
       deleteList: (id) => run((s) => deleteList(s, id)),
-      addVessel: (id, vesselId) => run((s) => addToList(s, id, vesselId)),
+      addVessel: (id, vesselId, opts) => run((s) => addToList(s, id, vesselId, { by: CURRENT_USER, ...opts })),
       removeVessel: (id, vesselId) => run((s) => removeFromList(s, id, vesselId)),
-      setNote: (id, vesselId, text) => run((s) => setNote(s, id, vesselId, text)),
+      setReason: (id, vesselId, text) => run((s) => setReason(s, id, vesselId, text)),
     };
   }, [state]);
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;

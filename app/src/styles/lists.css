@@ -99,7 +99,6 @@ button.lists-crumb:hover { text-decoration: underline; }
 .ip-vessel-sub { font-size: var(--fs-xs); color: var(--text-secondary); overflow-wrap: anywhere; }
 .ip-already { color: var(--text-tertiary); white-space: nowrap; font-size: var(--fs-sm); }
 .ip-added { color: var(--text-secondary); }
-.ip-note { width: 100%; margin-block-end: var(--space-2); }
 .ip-range .mt-rangebody { display: grid; gap: var(--space-2); }
 .ip-range .mt-fields { gap: var(--space-2); }
 .ip-range .mt-popfoot { align-items: center; }
@@ -113,14 +112,31 @@ button.lists-crumb:hover { text-decoration: underline; }
 .lists-edit-err { margin: 0 0 var(--space-2); }
 
 /* עמודת הפעולות והערות בטבלת הכלים (רמה 3) */
-.lists-acts { display: inline-flex; gap: var(--space-1); opacity: 0; }
-.lists-table tr:hover .lists-acts, .lists-table tr:focus-within .lists-acts { opacity: 1; }
-.lists-table tr.has-note > td { border-block-end: 0; }
-.lists-noterow > td { height: auto; padding-block: 0 var(--space-2); white-space: nowrap; }
-.lists-note-btn { display: flex; align-items: center; gap: var(--space-1); width: 100%; min-width: 0; height: var(--space-5); padding: 0; background: none; border: 0; text-align: start; font-size: var(--fs-xs); color: var(--text-secondary); cursor: pointer; }
-.lists-note-btn:hover { color: var(--text-primary); }
-.lists-note-btn svg { flex: none; }
-.lists-note-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .lists-note-edit { display: flex; align-items: center; gap: var(--space-1); }
 .lists-note-edit .ui-input { flex: 1; min-width: 0; }
 .lists-note-count { font-size: var(--fs-xs); color: var(--text-secondary); white-space: nowrap; }
+
+/* עמודת הפעולות: חץ פירוט תמיד גלוי, והסרה בריחוף ובפוקוס */
+.lists-actcell { display: inline-flex; align-items: center; gap: var(--space-1); }
+.lists-acts { opacity: 0; }
+.lists-table tr:hover .lists-acts, .lists-table tr:focus-within .lists-acts, .lists-acts:focus-visible { opacity: 1; }
+.lists-chev { color: var(--text-secondary); }
+.lists-chev svg { transition: transform 120ms ease-out; }
+.lists-chev.open svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .lists-chev svg { transition: none; } }
+/* פירוט שורה: מתחת לשורת הכלי, ברוחב מלא */
+.lists-table tr.has-detail > td { border-block-end: 0; }
+.lists-detail > td { height: auto; padding-block: var(--space-2); white-space: normal; background: var(--surface-raised); }
+.lists-det-grid { display: grid; gap: var(--space-1); margin: 0; font-size: var(--fs-sm); }
+.lists-det-grid > div { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-h-sm); }
+.lists-det-grid dt { flex: none; color: var(--text-secondary); }
+.lists-det-grid dd { margin: 0; display: flex; align-items: center; gap: var(--space-1); min-width: 0; flex: 1; }
+.lists-reason { overflow-wrap: anywhere; }
+.lists-reason.none { color: var(--text-secondary); }
+/* שדות מגירת ההוספה */
+.ip-field { display: grid; gap: var(--space-1); }
+.ip-field .ui-input { width: 100%; }
+.ip-picked { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: var(--control-h); padding-inline: var(--space-3) var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.ip-picked-text { min-width: 0; overflow-wrap: anywhere; font-size: var(--fs-sm); }
+.ip-pick { width: 100%; background: none; border: 0; padding-block: 0; text-align: start; color: inherit; cursor: pointer; font: inherit; }
+.ip-pick:hover { background: var(--surface); }

@@ -3,7 +3,9 @@
 // פעולה שנחסמת מחזירה את אותו מצב.
 
 export const NAME_MAX = 40;
-export const NOTE_MAX = 200; // הערה לכלי בתוך רשימה (שלב 12ט)
+export const REASON_MAX = 200; // סיבה להוספת כלי לרשימה (שלב 12י; בשלב 12ט נקראה "הערה")
+/** שם הוסיף כשאין משתמש מחובר באפליקציה (דמה) */
+export const DEMO_USER = 'משתמש דמה';
 
 /** שם אחרי ניקוי רווחים בקצוות */
 export const normalizeName = (raw) => String(raw ?? '').trim();
@@ -61,7 +63,7 @@ export function createList(state, folderId, raw, id = newId('l')) {
   if (!state.folders.some((f) => f.id === folderId)) return blocked(state, 'התיקייה לא נמצאה');
   const error = validateListName(raw, state.lists, folderId);
   if (error) return blocked(state, error);
-  return { state: { ...state, lists: [...state.lists, { id, folderId, name: normalizeName(raw), ids: [], notes: {} }] }, ok: true, id };
+  return { state: { ...state, lists: [...state.lists, { id, folderId, name: normalizeName(raw), ids: [], meta: {} }] }, ok: true, id };
 }
 
 export function renameList(state, id, raw) {
@@ -78,32 +80,44 @@ export function deleteList(state, id) {
 }
 
 /** הוספת כלי: בתוך רשימה אחת הוא מופיע פעם אחת (הוספה כפולה נחסמת) */
-export function addToList(state, id, vesselId) {
+/** meta (לכל כלי ברשימה): { reason, by, at }. reason רשות; by שם המוסיף; at זמן ההוספה (ms) */
+const cleanReason = (raw) => String(raw ?? '').trim().slice(0, REASON_MAX);
+
+export function addToList(state, id, vesselId, { reason = '', by = DEMO_USER, at = Date.now() } = {}) {
   const l = state.lists.find((x) => x.id === id);
   if (!l) return blocked(state, 'הרשימה לא נמצאה');
   if (l.ids.includes(vesselId)) return blocked(state, 'הכלי כבר קיים ברשימה');
-  return { state: { ...state, lists: state.lists.map((x) => (x === l ? { ...x, ids: [...x.ids, vesselId] } : x)) }, ok: true };
+  return { state: { ...state, lists: state.lists.map((x) => (x === l ? { ...x, ids: [...x.ids, vesselId], meta: { ...(x.meta ?? {}), [vesselId]: { reason: cleanReason(reason), by, at } } } : x)) }, ok: true };
 }
 
 export function removeFromList(state, id, vesselId) {
   const l = state.lists.find((x) => x.id === id);
   if (!l || !l.ids.includes(vesselId)) return blocked(state, 'הכלי לא נמצא ברשימה');
-  return { state: { ...state, lists: state.lists.map((x) => (x === l ? { ...x, ids: x.ids.filter((i) => i !== vesselId), notes: withoutKey(x.notes, vesselId) } : x)) }, ok: true };
+  return { state: { ...state, lists: state.lists.map((x) => (x === l ? { ...x, ids: x.ids.filter((i) => i !== vesselId), meta: withoutKey(x.meta, vesselId) } : x)) }, ok: true };
 }
 
 const withoutKey = (obj = {}, key) => { const { [key]: _drop, ...rest } = obj; return rest; };
 
-/** הערה (פעם אחת לכלי בתוך רשימה): רווחים בקצוות נחתכים, ריק = מחיקה, אחרי NOTE_MAX תווים חותכים. מחזיר גם note (הערך שנשמר) */
-export function setNote(state, id, vesselId, raw) {
+/** סיבה לכלי בתוך רשימה (עורכת רק reason; by ו-at לא משתנים): רווחים נחתכים, ריק = אין סיבה, חיתוך ל-REASON_MAX. מחזיר גם reason שנשמר */
+export function setReason(state, id, vesselId, raw) {
   const l = state.lists.find((x) => x.id === id);
   if (!l || !l.ids.includes(vesselId)) return blocked(state, 'הכלי לא נמצא ברשימה');
-  const note = String(raw ?? '').trim().slice(0, NOTE_MAX);
-  const notes = note ? { ...(l.notes ?? {}), [vesselId]: note } : withoutKey(l.notes, vesselId);
-  return { state: { ...state, lists: state.lists.map((x) => (x === l ? { ...x, notes } : x)) }, ok: true, note };
+  const reason = cleanReason(raw);
+  const prev = l.meta?.[vesselId] ?? { by: DEMO_USER, at: Date.now() };
+  return { state: { ...state, lists: state.lists.map((x) => (x === l ? { ...x, meta: { ...(x.meta ?? {}), [vesselId]: { ...prev, reason } } } : x)) }, ok: true, reason };
 }
 
-/** מיגרציה שקטה: מצב ישן בלי notes (או עם הערות של כלים שכבר לא ברשימה) */
-export const normalizeState = (state) => ({ ...state, lists: state.lists.map((l) => ({ ...l, notes: Object.fromEntries(Object.entries(l.notes ?? {}).filter(([k]) => l.ids.includes(k))) })) });
+/** מיגרציה שקטה: הערות (notes) הופכות ל-reason; לכל כלי ברשימה יש meta (by דמה ו-at עכשיו כשחסר); meta של כלים שכבר לא ברשימה נזרק */
+export const normalizeState = (state, now = Date.now()) => ({
+  ...state,
+  lists: state.lists.map(({ notes, ...l }) => ({
+    ...l,
+    meta: Object.fromEntries(l.ids.map((vid) => {
+      const old = l.meta?.[vid];
+      return [vid, { reason: cleanReason(old?.reason ?? notes?.[vid]), by: old?.by ?? DEMO_USER, at: old?.at ?? now }];
+    })),
+  })),
+});
 
 // ===== שאילתות =====
 const byName = (a, b) => a.name.localeCompare(b.name, 'he');

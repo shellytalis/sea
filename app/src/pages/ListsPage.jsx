@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { CalendarRange, Check, ChevronLeft, Copy, Download, Focus, Folder, List as ListIcon, MapPinned, MessageSquare, MessageSquarePlus, Pencil, Plus, Search, Ship, Trash2, X } from 'lucide-react';
+import { CalendarRange, Check, ChevronDown, ChevronLeft, Copy, Download, Focus, Folder, List as ListIcon, MapPinned, Pencil, Plus, Search, Ship, Trash2, X } from 'lucide-react';
 import MapView from '../components/MapView';
 import { RangePopover } from '../components/map-tools/Toolbars';
 import { EXTRA_VESSELS, VESSELS, getVessel } from '../data/vessels';
 import {
-  NAME_MAX, NOTE_MAX, folderOf, folderStats, listsOf, searchAll, sortedFolders, validateFolderName, validateListName, vesselIdsOf,
+  NAME_MAX, REASON_MAX, folderOf, folderStats, listsOf, searchAll, sortedFolders, validateFolderName, validateListName, vesselIdsOf,
 } from '../lists/model';
 import { buildListCsv, csvFileName, imoLines } from '../lists/export';
 import { buildListsParams, parseListsParams, planTracks, rangeHours } from '../lists/url';
 import { addToolLayers, setToolData } from '../map/layers';
-import { DEFAULT_RANGE, rangeLabel, resolveRange } from '../map/range';
+import { DEFAULT_RANGE, fmtFull, rangeLabel, resolveRange } from '../map/range';
 import { demoTrack } from '../map/route';
 import { buildScene } from '../map/scene';
 import { useUnit } from '../map/units';
@@ -115,8 +115,8 @@ function RenameRow({ icon: Icon, initial, label, validate, onSave, onCancel }) {
   );
 }
 
-/** הערה בתוך הטבלה: עריכה בשורה. Enter ו-blur שומרים, Esc מבטל, ריק מוחק. מונה מ-160 תווים */
-function NoteEditor({ initial, onSave, onCancel }) {
+/** סיבה בתוך פירוט השורה: עריכה בשורה. Enter ו-blur שומרים, Esc מבטל, ריק מוחק. מונה מ-160 תווים */
+function ReasonEditor({ initial, onSave, onCancel }) {
   const [value, setValue] = useState(initial);
   const ref = useRef(null);
   const done = useRef(false);
@@ -124,74 +124,77 @@ function NoteEditor({ initial, onSave, onCancel }) {
   const finish = (save) => { if (done.current) return; done.current = true; if (save) onSave(value); else onCancel(); };
   return (
     <span className="lists-note-edit">
-      <MessageSquare size={12} aria-hidden="true" />
-      <input ref={ref} className="ui-input sm" aria-label="הערה" placeholder="הערה (לא חובה)" maxLength={NOTE_MAX} value={value} autoComplete="off"
+      <input ref={ref} className="ui-input sm" aria-label="סיבה" placeholder="סיבה (לא חובה)" maxLength={REASON_MAX} value={value} autoComplete="off"
         onChange={(e) => setValue(e.target.value)} onBlur={() => finish(true)}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); finish(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); } }} />
-      {value.length >= 160 && <span className="lists-note-count"><Num>{value.length}</Num>/<Num>{NOTE_MAX}</Num></span>}
+      {value.length >= 160 && <span className="lists-note-count"><Num>{value.length}</Num>/<Num>{REASON_MAX}</Num></span>}
     </span>
   );
 }
 
-/** מגירת הוספת כלים: "הוסף" מוסיף מיד והמגירה נשארת פתוחה. מתחת לכלי שנוסף שדה הערה (בלי לגנוב פוקוס). כלי שנוסף כאן אפשר להסיר, כלי שהיה ברשימה לא */
-function AddDrawer({ list, store, onClose, onRemoved }) {
+/** מגירת הוספת כלים: שדה "כלי" (חיפוש ובחירה) ושדה "סיבה", וכפתור "הוספה". אחרי הוספה השדות מתרוקנים והמגירה נשארת פתוחה */
+function AddDrawer({ list, store, onClose }) {
   const [query, setQuery] = useState('');
-  const [added, setAdded] = useState([]);
+  const [picked, setPicked] = useState(null);
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
+  const errId = useId();
   const qq = lower(query.trim());
-  const results = useMemo(() => (qq.length >= 2 ? ALL_VESSELS.filter((v) => lower(v.name).includes(qq) || v.imo.includes(qq) || v.mmsi.includes(qq)).slice(0, MAX_RESULTS) : []), [qq]);
-  const toggle = (v) => {
-    if (!list.ids.includes(v.id)) {
-      if (store.addVessel(list.id, v.id).ok) { setAdded((a) => [...a, v.id]); setMsg(`${v.name} נוסף לרשימה`); }
-    } else if (added.includes(v.id)) {
-      store.removeVessel(list.id, v.id); // מוחק גם את ההערה
-      setAdded((a) => a.filter((x) => x !== v.id));
-      setMsg(`${v.name} הוסר מהרשימה`);
-      onRemoved(v.id);
+  const results = useMemo(() => (!picked && qq.length >= 2 ? ALL_VESSELS.filter((v) => lower(v.name).includes(qq) || v.imo.includes(qq) || v.mmsi.includes(qq)).slice(0, MAX_RESULTS) : []), [qq, picked]);
+  const focusVessel = () => requestAnimationFrame(() => document.querySelector('.ip-add [data-vessel-input]')?.focus());
+  const pick = (v) => { setPicked(v); setError(''); };
+  const submit = () => {
+    if (!picked) { setError('בחר כלי'); return; }
+    if (store.addVessel(list.id, picked.id, { reason }).ok) {
+      setMsg(`${picked.name} נוסף לרשימה`);
+      setPicked(null); setQuery(''); setReason(''); setError('');
+      focusVessel();
     }
   };
   return (
-    <InlinePanel id={DRAWER_ID} title="הוספת כלים" subtitle={list.name} onClose={onClose} className="ip-add">
-      <input type="search" className="ui-input" data-autofocus autoComplete="off" aria-label="חיפוש כלי להוספה" placeholder="שם כלי, IMO או MMSI" value={query} onChange={(e) => setQuery(e.target.value)} />
-      {qq.length === 1 && <p className="ip-hint">הקלד לפחות 2 תווים</p>}
-      {qq.length >= 2 && results.length === 0 && <p className="ip-hint">לא נמצאו כלים</p>}
-      {results.length > 0 && (
-        <ul className="ip-results" aria-label="תוצאות">
-          {results.map((v) => {
-            const has = list.ids.includes(v.id);
-            const just = added.includes(v.id);
-            return (
-              <li key={v.id} className="ip-vessel" data-vessel={v.id}>
-                <div className="ip-vessel-row">
+    <InlinePanel id={DRAWER_ID} title="הוספת כלים" subtitle={list.name} onClose={onClose} className="ip-add"
+      actions={<Button variant="primary" size="sm" onClick={submit}>הוספה</Button>}>
+      <div className="ip-field">
+        <span className="ui-label" id={`${errId}-l`}>כלי</span>
+        {picked ? (
+          <div className="ip-picked" role="group" aria-labelledby={`${errId}-l`}>
+            <span className="ip-picked-text"><strong><Ltr>{picked.name}</Ltr></strong> <Mono>{picked.imo}</Mono></span>
+            <Button variant="icon" size="sm" aria-label="נקה את הכלי שנבחר" title="נקה" onClick={() => { setPicked(null); setQuery(''); focusVessel(); }}><X size={16} aria-hidden="true" /></Button>
+          </div>
+        ) : (
+          <input type="search" className="ui-input" data-autofocus data-vessel-input autoComplete="off" aria-labelledby={`${errId}-l`} aria-invalid={!!error} aria-describedby={error ? errId : undefined}
+            placeholder="שם כלי, IMO או MMSI" value={query} onChange={(e) => { setQuery(e.target.value); setError(''); }} />
+        )}
+        {error && <p id={errId} className="mt-field-error" role="alert">{error}</p>}
+        {!picked && qq.length === 1 && <p className="ip-hint">הקלד לפחות 2 תווים</p>}
+        {!picked && qq.length >= 2 && results.length === 0 && <p className="ip-hint">לא נמצאו כלים</p>}
+        {results.length > 0 && (
+          <ul className="ip-results" aria-label="תוצאות">
+            {results.map((v) => {
+              const has = list.ids.includes(v.id);
+              const body = (
+                <>
                   <span className="ip-vessel-main">
                     <strong><Ltr>{v.name}</Ltr></strong>
                     <span className="ip-vessel-sub"><Mono>{v.imo}</Mono> · {v.flag} · <Ltr>{v.type}</Ltr></span>
                   </span>
-                  {has && !just ? <span className="ip-already">כבר ברשימה</span> : just ? (
-                    <Button variant="text" size="sm" className="ip-added" aria-label={`הסר את ${v.name} מהרשימה`} title="הסר מהרשימה" icon={<Check size={16} aria-hidden="true" />} onClick={() => toggle(v)}>נוסף</Button>
-                  ) : (
-                    <Button variant="text" size="sm" aria-label={`הוסף את ${v.name}`} onClick={() => toggle(v)}>הוסף</Button>
-                  )}
-                </div>
-                {just && <AddNote key={v.id} vessel={v} list={list} store={store} />}
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                  {has && <span className="ip-already">כבר ברשימה</span>}
+                </>
+              );
+              return <li key={v.id} className="ip-vessel" data-vessel={v.id}>{has ? <div className="ip-vessel-row">{body}</div> : <button type="button" className="ip-vessel-row ip-pick" onClick={() => pick(v)}>{body}</button>}</li>;
+            })}
+          </ul>
+        )}
+      </div>
+      <div className="ip-field">
+        <label className="ui-label" htmlFor={`${errId}-r`}>סיבה</label>
+        <input id={`${errId}-r`} className="ui-input" autoComplete="off" placeholder="סיבה (לא חובה)" maxLength={REASON_MAX} value={reason} onChange={(e) => setReason(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } }} />
+        {reason.length >= 160 && <span className="lists-note-count"><Num>{reason.length}</Num>/<Num>{REASON_MAX}</Num></span>}
+      </div>
       <span className="sr-only" role="status">{msg}</span>
     </InlinePanel>
-  );
-}
-
-/** שדה הערה בהוספה: נשמר ב-Enter וביציאה מהשדה; Esc מוציא פוקוס בלי לאבד את הטקסט */
-function AddNote({ vessel, list, store }) {
-  const [value, setValue] = useState(list.notes?.[vessel.id] ?? '');
-  const save = () => store.setNote(list.id, vessel.id, value);
-  return (
-    <input className="ui-input sm ip-note" aria-label={`הערה ל-${vessel.name}`} placeholder="הערה (לא חובה)" maxLength={NOTE_MAX} value={value} autoComplete="off"
-      onChange={(e) => setValue(e.target.value)} onBlur={save}
-      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); e.currentTarget.blur(); } }} />
   );
 }
 
@@ -381,12 +384,13 @@ const matchesVessel = (v, s, note) => lower(v.name).includes(s) || v.imo.include
 /** רמה 3: טבלת הכלים של הרשימה, בעמודות שנכנסות בפאנל בלי גלישה אופקית */
 function Level3({ store, list, vessels, q, vq, sort, selId, shown, plan, draftRange, setDraftRange, patch, focusVessel, onRemoved, removedMsg, crumbs, onFit, onMain, onExport, onCopy, notify, clearQ, openFolder, openList, openVessel }) {
   const D = useDrawer(vq ? 'find' : null);
-  const [noteEdit, setNoteEdit] = useState(null);
+  const [openIds, setOpenIds] = useState(() => new Set()); // שורות שהפירוט שלהן פתוח (לא ב-URL)
+  const [reasonEdit, setReasonEdit] = useState(null);
   const globalFound = useMemo(() => searchAll(store.state, q, ALL_VESSELS, MAX_RESULTS), [store.state, q]);
-  const notes = useMemo(() => list.notes ?? {}, [list.notes]);
+  const meta = useMemo(() => list.meta ?? {}, [list.meta]);
 
   const s = lower(vq.trim());
-  const rows = useMemo(() => vessels.filter((v) => !s || matchesVessel(v, s, notes[v.id])).map((vessel) => ({ vessel })), [vessels, s, notes]);
+  const rows = useMemo(() => vessels.filter((v) => !s || matchesVessel(v, s, meta[v.id]?.reason)).map((vessel) => ({ vessel })), [vessels, s, meta]);
   const sorted = useMemo(() => sortRows(rows, SORT_COLS, sort), [rows, sort]);
 
   // המגירה פתוחה = הסינון פעיל; סגירה (או החלפה במגירה אחרת) מנקה אותו
@@ -408,11 +412,11 @@ function Level3({ store, list, vessels, q, vq, sort, selId, shown, plan, draftRa
 
   // ריבוע הצבע: רק כשמסלולים מוצגים, ורק לכלי שמציירים לו מסלול (הצבע לפי המיקום ברשימה, לא לפי המיון)
   const colorById = useMemo(() => new Map(shown ? plan.tracked.map((t) => [t.vessel.id, t.vi]) : []), [shown, plan]);
-  const saveNote = (id, text) => {
-    const had = !!notes[id];
-    const r = store.setNote(list.id, id, text);
-    setNoteEdit(null);
-    if (r.ok) notify(r.note ? 'ההערה נשמרה' : had ? 'ההערה נמחקה' : '');
+  const toggleOpen = (id) => setOpenIds((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const saveReason = (id, text) => {
+    const r = store.setReason(list.id, id, text);
+    setReasonEdit(null);
+    if (r.ok) notify('הסיבה נשמרה');
   };
   const columns = [
     { id: 'name', label: 'שם הכלי', weight: 38, sort: true, render: (r) => (
@@ -427,27 +431,35 @@ function Level3({ store, list, vessels, q, vq, sort, selId, shown, plan, draftRa
     { id: 'flag', label: 'דגל', weight: 24, sort: true, render: (r) => <span className="lists-cut" title={r.vessel.flag}>{r.vessel.flag}</span> },
     { id: 'type', label: 'סוג כלי', weight: 26, sort: true, render: (r) => <Ltr className="lists-cut lists-cut-ltr" title={r.vessel.type}>{r.vessel.type}</Ltr> },
     { id: 'remove', label: 'פעולות', srLabel: 'פעולות', weight: 12, render: (r) => {
-      const has = !!notes[r.vessel.id];
+      const open = openIds.has(r.vessel.id);
       return (
-        <span className="lists-acts">
-          <Button variant="icon" size="sm" aria-label={`${has ? 'עריכת ההערה' : 'הוספת הערה'} ל-${r.vessel.name}`} title={has ? 'עריכת ההערה' : 'הוספת הערה'} onClick={(e) => { e.stopPropagation(); setNoteEdit(r.vessel.id); }}>
-            {has ? <Pencil size={16} aria-hidden="true" /> : <MessageSquarePlus size={16} aria-hidden="true" />}
-          </Button>
-          <Button variant="icon" size="sm" className="lists-rm" aria-label={`הסר את ${r.vessel.name} מהרשימה`} title="הסר מהרשימה" onClick={(e) => { e.stopPropagation(); store.removeVessel(list.id, r.vessel.id); onRemoved(r.vessel.id); }}><X size={16} aria-hidden="true" /></Button>
+        <span className="lists-actcell">
+          <Button variant="icon" size="sm" className="lists-rm lists-acts" aria-label={`הסר את ${r.vessel.name} מהרשימה`} title="הסר מהרשימה" onClick={(e) => { e.stopPropagation(); store.removeVessel(list.id, r.vessel.id); onRemoved(r.vessel.id); }}><X size={16} aria-hidden="true" /></Button>
+          <Button variant="icon" size="sm" className={`lists-chev${open ? ' open' : ''}`} aria-label={`פירוט ${r.vessel.name}`} title="פירוט" aria-expanded={open} aria-controls={`lists-det-${r.vessel.id}`}
+            onClick={(e) => { e.stopPropagation(); toggleOpen(r.vessel.id); }}><ChevronDown size={16} aria-hidden="true" /></Button>
         </span>
       );
     } },
   ];
   const toggleSort = (id) => patch({ sort: sort?.id === id ? (sort.dir === 'asc' ? { id, dir: 'desc' } : null) : { id, dir: 'asc' } });
-  const noteRow = (r) => {
+  const detailRow = (r) => {
     const id = r.vessel.id;
-    if (noteEdit === id) return <tr className="lists-noterow"><td colSpan={columns.length}><NoteEditor initial={notes[id] ?? ''} onSave={(t) => saveNote(id, t)} onCancel={() => setNoteEdit(null)} /></td></tr>;
-    if (!notes[id]) return null;
+    if (!openIds.has(id)) return null;
+    const m = meta[id] ?? {};
     return (
-      <tr className="lists-noterow"><td colSpan={columns.length}>
-        <button type="button" className="lists-note-btn" aria-label={`הערה ל-${r.vessel.name}: ${notes[id]}. עריכה`} onClick={() => setNoteEdit(id)}>
-          <MessageSquare size={12} aria-hidden="true" /><span title={notes[id]}>{notes[id]}</span>
-        </button>
+      <tr className="lists-detail" id={`lists-det-${id}`}><td colSpan={columns.length}>
+        <dl className="lists-det-grid">
+          <div><dt>סיבה:</dt><dd>
+            {reasonEdit === id ? <ReasonEditor initial={m.reason ?? ''} onSave={(t) => saveReason(id, t)} onCancel={() => setReasonEdit(null)} /> : (
+              <>
+                <span className={m.reason ? 'lists-reason' : 'lists-reason none'}>{m.reason || 'לא צוינה סיבה'}</span>
+                <Button variant="icon" size="sm" aria-label={`עריכת הסיבה ל-${r.vessel.name}`} title="עריכת הסיבה" onClick={() => setReasonEdit(id)}><Pencil size={16} aria-hidden="true" /></Button>
+              </>
+            )}
+          </dd></div>
+          <div><dt>נוסף על ידי:</dt><dd>{m.by}</dd></div>
+          <div><dt>נוסף בתאריך:</dt><dd><Num>{m.at ? fmtFull(m.at) : ''}</Num></dd></div>
+        </dl>
       </td></tr>
     );
   };
@@ -469,7 +481,7 @@ function Level3({ store, list, vessels, q, vq, sort, selId, shown, plan, draftRa
         <IconButton icon={MapPinned} size="sm" label="פתיחה במפה הראשית" {...off} onClick={onMain} />
       </>}
       drawer={!globalFound && (D.is('add') ? (
-        <AddDrawer list={list} store={store} onClose={closeDrawer} onRemoved={onRemoved} />
+        <AddDrawer list={list} store={store} onClose={closeDrawer} />
       ) : D.is('find') ? (
         <FindDrawer value={vq} onValue={(v) => patch({ vq: v })} shown={rows.length} total={vessels.length} onClose={closeDrawer} />
       ) : D.is('range') && !empty ? (
@@ -489,7 +501,7 @@ function Level3({ store, list, vessels, q, vq, sort, selId, shown, plan, draftRa
         <EmptyState title="לא נמצאו כלים ברשימה"><span><Button variant="text" size="sm" onClick={() => { patch({ vq: '' }); D.close(false); }}>נקה חיפוש</Button></span></EmptyState>
       ) : (
         <TableCore caption={`כלים ברשימה ${list.name}`} columns={columns} rows={sorted} rowKey={(r) => r.vessel.id} stickyHead={false} className="lists-table"
-          sort={sort} onSort={toggleSort} onRowClick={(r) => focusVessel(r.vessel)} selectedKey={selId} renderAfter={noteRow} rowClassName={(r) => (notes[r.vessel.id] || noteEdit === r.vessel.id ? 'has-note' : '')} />
+          sort={sort} onSort={toggleSort} onRowClick={(r) => focusVessel(r.vessel)} selectedKey={selId} renderAfter={detailRow} rowClassName={(r) => (openIds.has(r.vessel.id) ? 'has-detail' : '')} />
       )}
     </Skeleton>
   );
@@ -628,7 +640,7 @@ export default function ListsPage() {
     const lats = vessels.map((v) => v.lat), lons = vessels.map((v) => v.lon);
     map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: 80, maxZoom: 6, duration: 600 });
   };
-  const exportCsv = () => { downloadCsv(buildListCsv(vessels, list.notes), csvFileName(list.name)); setNotice(`יוצאו ${vessels.length} כלים ל-CSV`); };
+  const exportCsv = () => { downloadCsv(buildListCsv(vessels, list.meta), csvFileName(list.name)); setNotice(`יוצאו ${vessels.length} כלים ל-CSV`); };
   const copyImos = async () => {
     const text = imoLines(vessels);
     let done = false;

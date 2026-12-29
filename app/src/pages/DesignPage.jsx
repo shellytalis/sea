@@ -15,7 +15,7 @@ import { EmptyState, ErrorState, ForbiddenState, TableSkeleton } from '../ui/Sta
 import { EntityStatus } from '../ui/Entity';
 import { useSpecNotes } from '../ui/prefs';
 import SpecNote from '../ui/SpecNote';
-import { Calendar, ChevronDown, Hexagon, Mountain, Navigation, Route, Ruler, Target, X, Layers } from 'lucide-react';
+import { Calendar, ChevronDown, Hexagon, Mountain, Navigation, Route, Ruler, Target, Timer, X, Layers } from 'lucide-react';
 import { COMPANIES, COMPANY_TYPES, getCompany } from '../data/companies';
 import { MismatchTag, ModelOutputsDetail, ModelSummary, ProfileTag } from '../components/ModelOutputs';
 import { RelationKind, RelationLegend, StrengthMeter } from '../components/RelationParts';
@@ -387,7 +387,7 @@ export default function DesignPage() {
                 <div className="mt-vtools">
                   <IconButton icon={Target} label="מעגלי קרבה" pressed />
                   <IconButton icon={Route} label="מסלול" pressed="mixed" tooltip="מסלול (פעיל בחלק מהכלים)" />
-                  <IconButton icon={Navigation} label="חישוב הגעה" pressed={false} />
+                  <IconButton icon={Timer} label="חישוב זמנים" pressed={false} />
                 </div>
                 <span className="mt-sep" aria-hidden="true" />
                 <IconButton icon={X} label="נקה את הסט" />

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bearing, distance } from './geodesy.js';
 import { demoTrack, markLabel, markStep, trackStats } from './route.js';
-import { NM, formatDuration, formatEta, travelHours } from './units.js';
+import { NM, formatDuration, formatEta, formatEtaShort, fromInputValue, toInputValue, travelHours, zoneLabel } from './units.js';
 
 const close = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} expected ${b} ± ${tol}, got ${a}`);
 
@@ -25,6 +25,24 @@ test('formatDuration', () => {
 
 test('formatEta: פורמט dd.mm.yyyy HH:mm', () => {
   assert.match(formatEta(new Date(2026, 10, 8, 9, 5).getTime()), /^08\.11\.2026 09:05$/);
+});
+
+test('formatEta/formatEtaShort: אזור UTC ומקומי, ותווית האזור', () => {
+  const ms = Date.UTC(2026, 10, 8, 9, 5);
+  assert.equal(formatEta(ms, 'utc'), '08.11.2026 09:05');
+  assert.equal(formatEtaShort(ms, 'utc'), '08.11 09:05');
+  assert.equal(formatEta(ms, 'local'), formatEta(ms));
+  assert.equal(zoneLabel('utc'), 'UTC');
+  assert.equal(zoneLabel('local'), 'מקומי');
+});
+
+test('toInputValue/fromInputValue: הלוך-חזור בשני האזורים, ו-NaN לקלט לא תקין', () => {
+  const ms = Date.UTC(2026, 10, 8, 9, 5);
+  assert.equal(toInputValue(ms, 'utc'), '2026-11-08T09:05');
+  assert.equal(fromInputValue('2026-11-08T09:05', 'utc'), ms);
+  const loc = new Date(2026, 10, 8, 9, 5).getTime();
+  assert.equal(fromInputValue(toInputValue(loc, 'local'), 'local'), loc);
+  assert.ok(Number.isNaN(fromInputValue('', 'utc')));
 });
 
 test('markStep: עד 7 סימונים בכל טווח; שעות עד 24 ש׳, ימים מעל', () => {

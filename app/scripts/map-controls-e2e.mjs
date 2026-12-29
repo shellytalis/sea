@@ -147,7 +147,7 @@ for (const w of widths) {
   assert.equal(await css('.mt-setbtn', 'borderTopWidth'), '0px', `[${w}] מסגרת סביב הדרופדאון`);
   assert.ok(await page.$('.mt-setbtn .mt-swatch'));
   const tools = await page.$$eval('.mt-vtool', (l) => l.map((e) => ({ label: e.getAttribute('aria-label'), pressed: e.getAttribute('aria-pressed'), visibleText: [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()), caption: !!e.querySelector('.ib-caption'), size: `${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}` })));
-  assert.deepEqual(tools.map((t) => t.label), ['מעגלי קרבה', 'מסלול', 'חישוב הגעה']);
+  assert.deepEqual(tools.map((t) => t.label), ['מעגלי קרבה', 'מסלול', 'חישוב זמנים']);
   assert.ok(tools.every((t) => !t.visibleText && !t.caption && t.size === '40x40' && t.pressed === 'false'), `[${w}] ${JSON.stringify(tools)}`);
   assert.equal(await page.$('.mt-more'), null, `[${w}] "⋯" מוצג עם 3 כלים`);
   assert.equal(await page.$('.mt-ondot'), null);

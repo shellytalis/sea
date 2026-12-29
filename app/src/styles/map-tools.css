@@ -145,3 +145,11 @@
 .mt-panel .panel-head .panel-sep { display: none; }
 .mt-panel .panel-head .panel-meta { grid-column: 1; grid-row: 2; line-height: var(--lh-xs); }
 .mt-panel .panel-head .panel-actions { grid-column: 2; grid-row: 1 / span 2; align-self: center; margin: 0; }
+/* חישוב זמנים מאוחד (שלב 13): בורר סוג מוצא, שעת הגעה עם תג "הערכה בקו ישר" וטולטיפ */
+.mt-seg.tm-seg3 { grid-template-columns: repeat(3, 1fr); }
+.mt-seg.tm-seg2 { grid-template-columns: repeat(2, 1fr); }
+.mt-eta { gap: var(--space-2); flex-wrap: wrap; }
+.mt-esttag { position: relative; cursor: default; }
+.mt-esttag:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.mt-esttip { position: absolute; z-index: var(--z-tooltip); inset-block-start: calc(100% + var(--space-1)); inset-inline-start: 0; height: var(--space-5); display: inline-flex; align-items: center; padding: 0 var(--space-2); background: var(--surface-raised); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); color: var(--text-primary); font-size: var(--fs-xs); line-height: var(--lh-xs); white-space: nowrap; pointer-events: none; visibility: hidden; opacity: 0; transition: opacity 80ms, visibility 80ms; }
+.mt-esttag:hover .mt-esttip, .mt-esttag:focus-visible .mt-esttip { visibility: visible; opacity: 1; }

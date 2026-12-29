@@ -145,11 +145,17 @@
 .mt-panel .panel-head .panel-sep { display: none; }
 .mt-panel .panel-head .panel-meta { grid-column: 1; grid-row: 2; line-height: var(--lh-xs); }
 .mt-panel .panel-head .panel-actions { grid-column: 2; grid-row: 1 / span 2; align-self: center; margin: 0; }
-/* חישוב זמנים מאוחד (שלב 13): בורר סוג מוצא, שעת הגעה עם תג "הערכה בקו ישר" וטולטיפ */
-.mt-seg.tm-seg3 { grid-template-columns: repeat(3, 1fr); }
-.mt-seg.tm-seg2 { grid-template-columns: repeat(2, 1fr); }
-.mt-eta { gap: var(--space-2); flex-wrap: wrap; }
-.mt-esttag { position: relative; cursor: default; }
-.mt-esttag:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* חישוב זמנים (שלבים 13, 13ב): התשובה בראש, אייקון מידע עם טולטיפ, שורת יציאה ומהירות, ו"מהירויות אחרות" מקופלת */
+.mt-answer { display: grid; gap: var(--space-1); }
+.mt-answer-eta { display: flex; align-items: baseline; gap: var(--space-2); flex-wrap: wrap; }
+.mt-answer-eta .num { font-size: var(--fs-xl); line-height: var(--lh-xl); font-weight: 600; color: var(--text-primary); }
+.mt-answer-sub { font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text-secondary); }
+.mt-info { position: relative; display: inline-flex; align-items: center; align-self: center; color: var(--text-secondary); cursor: default; }
+.mt-info:hover, .mt-info:focus-visible { color: var(--text-primary); }
+.mt-info:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .mt-esttip { position: absolute; z-index: var(--z-tooltip); inset-block-start: calc(100% + var(--space-1)); inset-inline-start: 0; height: var(--space-5); display: inline-flex; align-items: center; padding: 0 var(--space-2); background: var(--surface-raised); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); color: var(--text-primary); font-size: var(--fs-xs); line-height: var(--lh-xs); white-space: nowrap; pointer-events: none; visibility: hidden; opacity: 0; transition: opacity 80ms, visibility 80ms; }
-.mt-esttag:hover .mt-esttip, .mt-esttag:focus-visible .mt-esttip { visibility: visible; opacity: 1; }
+.mt-info:hover .mt-esttip, .mt-info:focus-visible .mt-esttip { visibility: visible; opacity: 1; }
+.tm-depart { justify-self: start; }
+.ui-pop.tm-pop { display: grid; gap: var(--space-2); padding: var(--space-3); min-width: 220px; }
+.mt-disclose { display: flex; align-items: center; justify-content: space-between; width: 100%; height: var(--control-h-sm); padding: 0; background: none; border: 0; border-top: 1px solid var(--border-subtle); font-size: var(--fs-xs); font-weight: 600; color: var(--text-secondary); }
+.mt-disclose:hover { color: var(--text-primary); }

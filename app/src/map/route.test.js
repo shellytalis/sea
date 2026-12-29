@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { bearing, distance } from './geodesy.js';
 import { demoTrack, markLabel, markStep, trackStats } from './route.js';
 import { NM, formatDuration, formatEta, formatEtaShort, fromInputValue, toInputValue, travelHours, zoneLabel } from './units.js';
+import { getTimeZone } from './timezone.js';
 
 const close = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} expected ${b} ± ${tol}, got ${a}`);
 
@@ -34,6 +35,10 @@ test('formatEta/formatEtaShort: אזור UTC ומקומי, ותווית האזו
   assert.equal(formatEta(ms, 'local'), formatEta(ms));
   assert.equal(zoneLabel('utc'), 'UTC');
   assert.equal(zoneLabel('local'), 'מקומי');
+});
+
+test('getTimeZone: מקור יחיד לאזור הזמן, ברירת מחדל מקומי', () => {
+  assert.equal(getTimeZone(), 'local');
 });
 
 test('toInputValue/fromInputValue: הלוך-חזור בשני האזורים, ו-NaN לקלט לא תקין', () => {

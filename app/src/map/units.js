@@ -96,3 +96,9 @@ export function useUnit() {
   }, []);
   return [unit, setUnit];
 }
+
+/** תווית זמן לעצירה במפה: dd.MM HH:mm, ועם שנה רק אם היא שונה משנת היציאה (באזור הזמן הנבחר) */
+export function formatStopTime(ms, departMs, tz = 'local') {
+  if (!Number.isFinite(ms)) return '—';
+  return parts(ms, tz).Y === parts(departMs, tz).Y ? formatEtaShort(ms, tz) : formatEta(ms, tz);
+}

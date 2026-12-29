@@ -150,12 +150,16 @@
 .mt-answer-eta { display: flex; align-items: baseline; gap: var(--space-2); flex-wrap: wrap; }
 .mt-answer-eta .num { font-size: var(--fs-xl); line-height: var(--lh-xl); font-weight: 600; color: var(--text-primary); }
 .mt-answer-sub { font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text-secondary); }
-.mt-info { position: relative; display: inline-flex; align-items: center; align-self: center; color: var(--text-secondary); cursor: default; }
-.mt-info:hover, .mt-info:focus-visible { color: var(--text-primary); }
-.mt-info:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.mt-esttip { position: absolute; z-index: var(--z-tooltip); inset-block-start: calc(100% + var(--space-1)); inset-inline-start: 0; height: var(--space-5); display: inline-flex; align-items: center; padding: 0 var(--space-2); background: var(--surface-raised); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); color: var(--text-primary); font-size: var(--fs-xs); line-height: var(--lh-xs); white-space: nowrap; pointer-events: none; visibility: hidden; opacity: 0; transition: opacity 80ms, visibility 80ms; }
-.mt-info:hover .mt-esttip, .mt-info:focus-visible .mt-esttip { visibility: visible; opacity: 1; }
-.tm-depart { justify-self: start; }
+.mt-answer-note { margin: 0; font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-tertiary); }
+.tm-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.tm-row .mt-field { width: 100%; min-width: 0; }
+.tm-depart { display: flex; align-items: center; width: 100%; text-align: start; cursor: pointer; }
+.tm-depart[aria-expanded='true'] { border-color: var(--accent); }
+.mt-port-search input:not(:placeholder-shown) { unicode-bidi: plaintext; }
+.map-chip.multi { white-space: pre; text-align: center; }
+/* עצירת מסלול: עיגול ממוספר במקום ריבוע הידית */
+.map-handle.stop { width: var(--space-5); height: var(--space-5); border-radius: 50%; background: var(--map-draw); color: var(--bg-base); font-size: var(--fs-xs); line-height: var(--lh-xs); font-weight: 600; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--map-halo); }
+.map-handle.stop::before { content: none; }
 .ui-pop.tm-pop { display: grid; gap: var(--space-2); padding: var(--space-3); min-width: 220px; }
 .mt-disclose { display: flex; align-items: center; justify-content: space-between; width: 100%; height: var(--control-h-sm); padding: 0; background: none; border: 0; border-top: 1px solid var(--border-subtle); font-size: var(--fs-xs); font-weight: 600; color: var(--text-secondary); }
 .mt-disclose:hover { color: var(--text-primary); }

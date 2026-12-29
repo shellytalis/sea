@@ -1,9 +1,10 @@
 // בניית "סצנה" מהמצב: פיצ'רים לשכבות, תוויות (chips) וידיות. פונקציות טהורות, בלי תלות במפה.
 import { bearing, centroid, circleArea, circleCircumference, circlePolygon, destination, distance, greatCircle, pathLength, polygonArea, polygonPerimeter } from './geodesy';
-import { formatArea, formatDistance, travelHours } from './units';
+import { formatArea, formatDistance, formatStopTime, travelHours } from './units';
 import { markLabel, markStep, trackStep } from './route';
 import { profileSamples, profileStats } from './elevation';
 import { PROX_PATTERN } from './patterns.js';
+import { timeStops } from './timeStops';
 
 export const KIND_LABEL = { distance: 'מרחק', radius: 'רדיוס חופשי', area: 'שטח', time: 'חישוב זמנים', height: 'גובה', terrain: 'חקירת שטח' };
 /** כלים שמוגדרים במרכז ורדיוס (רדיוס חופשי בלבד; "חקירת שטח" משרטטת פוליגון, כמו "שטח") */
@@ -78,7 +79,7 @@ const dist = (m, unit) => { const f = formatDistance(m, unit); return `${f.value
  * vessels: [{ vessel, vi, active, radii?, route?: { track, hours, marks } }]
  * מחזיר { features, chips, handles }; handles: { key, lngLat, idx, id } (id = 'draft' או מזהה שמור)
  */
-export function buildScene({ items, draft, cursor, edit, vessels, unit, mask = null }) {
+export function buildScene({ items, draft, cursor, edit, vessels, unit, mask = null, time = null }) {
   const features = [];
   const chips = [];
   const handles = [];
@@ -92,9 +93,11 @@ export function buildScene({ items, draft, cursor, edit, vessels, unit, mask = n
         chips.push({ key: `${key}-s${i}`, lngLat: greatCircle(pts[i - 1], pts[i], 2)[1], text: dist(distance(pts[i - 1], pts[i]), unit), color: 'draw', anchor: 'bottom', offset: [0, -8] });
       }
       if (g.kind === 'time' && pts.length >= 1) {
-        chips.push({ key: `${key}-o`, lngLat: pts[0], text: 'מוצא', color: 'draw', strong: true, anchor: 'top', offset: [0, 12] });
-        for (let i = 1; i < pts.length - 1; i++) chips.push({ key: `${key}-m${i}`, lngLat: pts[i], text: `ביניים ${i}`, color: 'draw', anchor: 'top', offset: [0, 12] });
-        if (pts.length >= 2) chips.push({ key: `${key}-d`, lngLat: pts[pts.length - 1], text: 'יעד', color: 'draw', strong: true, anchor: 'top', offset: [0, 12] });
+        const stops = time ? timeStops(pts, g.speed ?? time.knots, time.departMs) : null;
+        const when = (i) => (stops ? formatStopTime(stops[i].at, time.departMs, time.tz) : '');
+        chips.push({ key: `${key}-o`, lngLat: pts[0], text: `מוצא\n${when(0)}`.trim(), color: 'draw', strong: true, multi: true, anchor: 'top', offset: [0, 16] });
+        for (let i = 1; i < pts.length - 1; i++) chips.push({ key: `${key}-m${i}`, lngLat: pts[i], text: when(i), color: 'draw', anchor: 'top', offset: [0, 16] });
+        if (pts.length >= 2) chips.push({ key: `${key}-d`, lngLat: pts[pts.length - 1], text: `יעד\n${when(pts.length - 1)}`.trim(), color: 'draw', strong: true, multi: true, anchor: 'top', offset: [0, 16] });
         // כיוון הנסיעה של כלי המוצא: חץ קצר במוצא, לתצוגה בלבד (לא משפיע על החישוב)
         if (Number.isFinite(g.course)) arrows.push({ key: `${key}-course`, lngLat: pts[0], rotation: g.course, vi: 0 });
       } else if (pts.length >= 3) chips.push({ key: `${key}-t`, lngLat: pts[pts.length - 1], text: dist(pathLength(pts), unit), color: 'draw', strong: true, anchor: 'top', offset: [0, 14] });
@@ -125,7 +128,7 @@ export function buildScene({ items, draft, cursor, edit, vessels, unit, mask = n
       if (target.center) handles.push({ key: 'hc', lngLat: target.center, idx: 'c', id: edit.id });
       if (target.radius > 0 && edit.id !== 'draft') handles.push({ key: 'he', lngLat: destination(target.center, 90, target.radius), idx: 'e', id: edit.id });
     } else {
-      target.points.forEach((p, i) => handles.push({ key: `h${i}`, lngLat: p, idx: i, id: edit.id }));
+      target.points.forEach((p, i) => handles.push({ key: `h${i}`, lngLat: p, idx: i, id: edit.id, ...(target.kind === 'time' ? { n: i + 1 } : {}) }));
     }
   }
 

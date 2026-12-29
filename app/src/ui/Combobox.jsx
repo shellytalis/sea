@@ -8,7 +8,7 @@ import Popover from './Popover';
  * onEnter(): Enter בלי פריט נבחר. emptyText: מוצג כשיש טקסט ואין תוצאות.
  */
 export default function Combobox({
-  id: idProp, value, onChange, groups, onSelect, onEnter, placeholder, emptyText, ariaLabel, className = '', inputClassName = 'ui-input', disabled = false,
+  id: idProp, value, onChange, groups, onSelect, onEnter, placeholder, emptyText, ariaLabel, className = '', inputClassName = 'ui-input', disabled = false, inputDir,
 }) {
   const auto = useId();
   const id = idProp ?? auto;
@@ -38,7 +38,7 @@ export default function Combobox({
     <Popover open={showList || showEmpty} onClose={close} fit className="ui-listbox"
       panelProps={showList ? { id: `${id}-list`, role: 'listbox', 'aria-label': ariaLabel } : { role: 'status' }}
       anchor={
-        <input id={id} className={`${inputClassName} ${className}`.trim()} role="combobox" autoComplete="off" disabled={disabled}
+        <input id={id} className={`${inputClassName} ${className}`.trim()} role="combobox" dir={inputDir} autoComplete="off" disabled={disabled}
           aria-expanded={showList} aria-controls={showList ? `${id}-list` : undefined} aria-autocomplete="list"
           aria-label={ariaLabel} aria-activedescendant={active >= 0 && showList ? `${id}-o${active}` : undefined}
           value={value} placeholder={placeholder}

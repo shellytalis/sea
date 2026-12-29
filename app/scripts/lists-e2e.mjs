@@ -380,6 +380,36 @@ await p.click('.ui-confirm .ui-btn.danger'); await wait(700);
 ok((await crumbs(p)).join('›') === 'כל התיקיות›חקירות' && /נמחקה/.test(await text(p, '.sr-only[role=status]')), 'מחיקת רשימה מהשורה: נשארים ברמה 2, מוכרז');
 await p.close();
 
+// ===== 12יג: כלי בכמה רשימות בתוצאות החיפוש הכללי =====
+p = await open(1366, 768, '/lists?folder=f1&list=l2');
+{
+  const go = async (u) => { await p.evaluate((x) => { history.pushState({}, '', x); dispatchEvent(new PopStateEvent('popstate')); }, u); await wait(700); };
+  const addNordic = async () => { await openAdd(p); await p.type('.ip input[type=search]', 'NORDIC'); await wait(300); await p.click('.ip .ip-pick'); await p.click('.ip-actions button'); await wait(500); await p.keyboard.press('Escape'); await wait(200); };
+  const rowsOf = () => p.$$eval('.lists-vg-row', (r) => r.map((x) => x.getAttribute('aria-label')));
+  await addNordic();
+  await go('/lists?folder=f2&list=l3'); await addNordic();
+  await go('/lists?q=NORDIC');
+  ok((await p.$$('.lists-vg')).length === 1 && (await text(p, '.lists-group')) === 'כלים · 1', '12יג: כלי בשלוש רשימות: קבוצה אחת, הספירה סופרת כלים');
+  ok(await p.$eval('.lists-vg', (g) => g.getAttribute('role') === 'group' && /NORDIC AURORA/.test(g.getAttribute('aria-label')) && !g.querySelector('.lists-vg-head button:not(.ib)') && g.querySelector('.lists-vg-head').tagName === 'DIV') && (await p.$$('.lists-vg-row')).length === 3, '12יג: כותרת הכלי לא לחיצה (role=group, aria-label) ושלוש שורות רשימה');
+  ok((await rowsOf()).join('|') === 'חקירות › חקירת מפגשי ים|מעקב שוטף › רשימת מעקב א|מעקב שוטף › רשימת מעקב ב', '12יג: סדר לפי תיקייה ואז רשימה');
+  ok((await p.$$eval('.lists-vg-reason', (r) => r.map((x) => x.textContent.trim() + '#' + x.title))).join('|').includes('לא צוינה סיבה#לא צוינה סיבה') && /לבדוק עצירה ממושכת/.test(await text(p, '.lists-vg-row[aria-label$="רשימת מעקב א"] .lists-vg-reason')) && /נוסף ע״י/.test(await text(p, '.lists-vg-row .lists-vg-by')), '12יג: סיבה (עם title) או "לא צוינה סיבה", ו"נוסף ע״י"');
+  await p.click('.lists-vg-row[aria-label$="רשימת מעקב ב"]'); await wait(800);
+  ok(urlOf(p).searchParams.get('list') === 'l2' && urlOf(p).searchParams.get('sel') === 'v1', '12יג: לחיצה על שורת רשימה פותחת את אותה רשימה (לא הראשונה)');
+  await go('/lists?q=NORDIC'); await p.click('.lists-vg-row'); await wait(800);
+  ok(urlOf(p).searchParams.get('list') === 'l3', '12יג: השורה הראשונה פותחת את חקירת מפגשי ים');
+  await go('/lists?folder=f1&list=l2&q=NORDIC');
+  ok((await rowsOf())[0] === 'מעקב שוטף › רשימת מעקב ב', '12יג: הרשימה הנוכחית ראשונה');
+  await p.click('button[aria-label="פתיחת דף הכלי"]'); await wait(700);
+  ok(new URL(p.url()).pathname === '/vessels/v1', '12יג: האייקון פותח את דף הכלי');
+  await go('/lists?folder=f1');
+  for (const n of ['ל1', 'ל2', 'ל3']) { await click(p, 'רשימה חדשה'); await wait(250); await fill(p, '.ip input', n); await p.keyboard.press('Enter'); await wait(700); await addNordic(); await go('/lists?folder=f1'); }
+  await go('/lists?q=NORDIC');
+  ok((await p.$$('.lists-vg-row')).length === 5 && /^ועוד רשימה אחת$/.test(await text(p, '.lists-vg-more')), '12יג: עד 5 שורות וכפתור "ועוד רשימה אחת"');
+  await p.click('.lists-vg-more'); await wait(200);
+  ok((await p.$$('.lists-vg-row')).length === 6 && !(await p.$('.lists-vg-more')), '12יג: "ועוד" מרחיב במקום');
+}
+await p.close();
+
 // ===== יותר מ-10 כלים =====
 p = await open(1366, 768, '/lists?folder=f2&list=l3');
 await openAdd(p);

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { CalendarRange, Check, ChevronDown, ChevronLeft, Copy, Download, Focus, Folder, List as ListIcon, MapPinned, Pencil, Plus, Search, Ship, Trash2, X } from 'lucide-react';
+import { CalendarRange, Check, ChevronDown, ChevronLeft, Copy, Download, ExternalLink, Focus, Folder, List as ListIcon, MapPinned, Pencil, Plus, Search, Ship, Trash2, X } from 'lucide-react';
 import MapView from '../components/MapView';
 import { RangePopover } from '../components/map-tools/Toolbars';
 import { EXTRA_VESSELS, VESSELS, getVessel } from '../data/vessels';
@@ -212,9 +212,9 @@ function FindDrawer({ value, onValue, shown, total, onClose }) {
 }
 
 /** שורה בתיקייה/רשימה: כפתור שורה מלא, ופעולות (שינוי שם, מחיקה) שמופיעות בריחוף ובפוקוס */
-function Row({ icon: Icon, name, meta, dataKey, onOpen, onRename, onDelete, kind, sub }) {
+function Row({ icon: Icon, name, meta, dataKey, onOpen, onRename, onDelete, kind, sub, group = false }) {
   return (
-    <li className="lists-li">
+    <li className="lists-li" {...(group ? { role: 'group', 'aria-label': name } : {})}>
       <button type="button" className="lists-row" data-key={dataKey} aria-label={`${kind} ${name}`} onClick={onOpen}>
         <Icon size={16} aria-hidden="true" className="lists-row-icon" />
         <span className="lists-row-text">
@@ -291,8 +291,49 @@ function AddButton({ label, onClick, ...aria }) {
   return <Button size="sm" icon={<Plus size={16} aria-hidden="true" />} onClick={onClick} {...aria}>{label}</Button>;
 }
 
+const MAX_VESSEL_ROWS = 5;
+const heCmp = (a, b) => a.localeCompare(b, 'he');
+
+/** כלי בתוצאות: ברשימה אחת שורה רגילה; בכמה רשימות כותרת (לא לחיצה) ושורה לכל רשימה, הנוכחית ראשונה */
+function VesselHit({ hit, currentListId, openVessel }) {
+  const navigate = useNavigate();
+  const [more, setMore] = useState(false);
+  const { vessel, lists } = hit;
+  if (lists.length === 1) {
+    return <Row key={vessel.id} group icon={Ship} kind="כלי" name={vessel.name} sub={`ברשימות: ${lists[0].list.name}`} dataKey={vessel.id} onOpen={() => openVessel(vessel.id, lists[0].list.id)} />;
+  }
+  const sorted = [...lists].sort((a, b) => (a.list.id === currentListId ? -1 : b.list.id === currentListId ? 1 : heCmp(a.folder.name, b.folder.name) || heCmp(a.list.name, b.list.name)));
+  const shown = more ? sorted : sorted.slice(0, MAX_VESSEL_ROWS);
+  return (
+    <li className="lists-vg" role="group" aria-label={vessel.name}>
+      <div className="lists-vg-head">
+        <Ship size={16} aria-hidden="true" className="lists-row-icon" />
+        <Ltr className="lists-vg-name">{vessel.name}</Ltr>
+        <Mono className="lists-vg-imo">{vessel.imo}</Mono>
+        <IconButton icon={ExternalLink} size="sm" label="פתיחת דף הכלי" className="lists-vg-ext" onClick={() => navigate(`/vessels/${vessel.id}`)} />
+      </div>
+      <ul className="lists-vg-rows">
+        {shown.map(({ list, folder }) => {
+          const m = list.meta?.[vessel.id] ?? {};
+          const reason = m.reason || 'לא צוינה סיבה';
+          return (
+            <li key={list.id}>
+              <button type="button" className="lists-vg-row" data-key={`${vessel.id}:${list.id}`} aria-label={`${folder.name} › ${list.name}`} onClick={() => openVessel(vessel.id, list.id)}>
+                <span className="lists-vg-path"><bdi className="lists-vg-folder">{folder.name}</bdi> › <bdi>{list.name}</bdi></span>
+                <span className="lists-vg-sub"><span className="lists-vg-reason" title={reason}>{reason}</span>{m.by ? <span className="lists-vg-by"> · נוסף ע״י <bdi>{m.by}</bdi></span> : null}</span>
+                <ChevronLeft size={16} aria-hidden="true" className="lists-row-go" />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {!more && sorted.length > MAX_VESSEL_ROWS && <Button variant="text" size="sm" className="lists-vg-more" onClick={() => setMore(true)}>{sorted.length - MAX_VESSEL_ROWS === 1 ? 'ועוד רשימה אחת' : `ועוד ${sorted.length - MAX_VESSEL_ROWS} רשימות`}</Button>}
+    </li>
+  );
+}
+
 /** תוצאות חיפוש כלליות (רמות 1 ו-2): מקובצות לתיקיות / רשימות / כלים, כל אחת עם ספירה */
-function Results({ found, state, clearQ, openFolder, openList, openVessel }) {
+function Results({ found, state, clearQ, openFolder, openList, openVessel, currentListId = null }) {
   if (found.empty) {
     return <EmptyState title="לא נמצאו תיקיות, רשימות או כלים"><span>נסה מילה אחרת, או <Button variant="text" size="sm" onClick={clearQ}>הסר את החיפוש</Button>.</span></EmptyState>;
   }
@@ -305,7 +346,7 @@ function Results({ found, state, clearQ, openFolder, openList, openVessel }) {
     <>
       {group('f', 'תיקיות', found.folders.length, found.folders.map((f) => <Row key={f.id} icon={Folder} kind="תיקייה" name={f.name} dataKey={f.id} sub={folderSub(folderStats(state, f.id))} onOpen={() => openFolder(f.id)} />))}
       {group('l', 'רשימות', found.lists.length, found.lists.map(({ list, folder }) => <Row key={list.id} icon={ListIcon} kind="רשימה" name={list.name} sub={`תיקייה: ${folder.name}`} dataKey={list.id} meta={countText(list.ids.length, 'כלי', 'כלים')} onOpen={() => openList(list.id)} />))}
-      {group('v', 'כלים', found.vessels.length, found.vessels.map(({ vessel, lists }) => <Row key={vessel.id} icon={Ship} kind="כלי" name={vessel.name} sub={`ברשימות: ${lists.map((x) => x.list.name).join(', ')}`} dataKey={vessel.id} onOpen={() => openVessel(vessel.id, lists[0].list.id)} />))}
+      {group('v', 'כלים', found.vessels.length, found.vessels.map((hit) => <VesselHit key={hit.vessel.id} hit={hit} currentListId={currentListId} openVessel={openVessel} />))}
     </>
   );
 }
@@ -497,7 +538,7 @@ function Level3({ store, list, vessels, q, vq, sort, selId, shown, plan, draftRa
             </>} />
         </InlinePanel>
       ) : null)}>
-      {globalFound ? <Results found={globalFound} state={store.state} clearQ={clearQ} openFolder={openFolder} openList={openList} openVessel={openVessel} /> : vessels.length === 0 ? (
+      {globalFound ? <Results found={globalFound} state={store.state} clearQ={clearQ} openFolder={openFolder} openList={openList} openVessel={openVessel} currentListId={list.id} /> : vessels.length === 0 ? (
         <EmptyState title="הרשימה ריקה"><span>הוסף כלים בלחיצה על +.</span></EmptyState>
       ) : rows.length === 0 ? (
         <EmptyState title="לא נמצאו כלים ברשימה"><span><Button variant="text" size="sm" onClick={() => { patch({ vq: '' }); D.close(false); }}>נקה חיפוש</Button></span></EmptyState>

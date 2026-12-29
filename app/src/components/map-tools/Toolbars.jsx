@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, Hexagon, Layers, Mountain, Navigation, Radius, Route, Ruler, ScanSearch, Target, Timer, X } from 'lucide-react';
+import { Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, Hexagon, Layers, Mountain, Radius, Route, Ruler, ScanSearch, Target, Timer, X } from 'lucide-react';
 import Button from '../../ui/Button';
 import { Ltr, Mono, Num } from '../../ui/Ltr';
 import IconButton from '../../ui/IconButton';
@@ -24,7 +24,7 @@ export const GENERAL_TOOLS = [
 export const VESSEL_TOOLS = [
   { id: 'prox', label: 'מעגלי קרבה', icon: Target },
   { id: 'route', label: 'מסלול', icon: Route },
-  { id: 'arrival', label: 'חישוב הגעה', icon: Navigation },
+  { id: 'time', label: 'חישוב זמנים', icon: Timer }, // קיצור לכלי הכללי, עם הכלי הפעיל כמוצא (שלב 13)
 ];
 
 /** סרגל כלים כלליים, אנכי, מעוגן מתחת לכפתור "כלי מפה" שבאשכול העליון. אייקון ותווית גלויה (ToolColumn, משותף עם פקד "מצב"). */
@@ -284,7 +284,7 @@ export function RangePopover({ range, onApply, onCancel, presets = PRESETS, maxD
  * סרגל כלי שיט בשתי שורות: [בורר הכלים, כולל "כל הכלים"] [טווח תאריכים], ומתחתיהן השכבות.
  * מעוגן בתחתית, מימין לסרגל הכללי (בצד ה-start שלו), ו-× בקצה השורה התחתונה מנקה את הסט.
  */
-export function VesselBar({ vessels, activeId, colors, mode, limitHit, onSelectAll, onFocus, onRemove, onClear, range, onRange, toolStates, openTool, onTool }) {
+export function VesselBar({ vessels, activeId, colors, mode, limitHit, onSelectAll, onFocus, onRemove, onClear, range, onRange, toolStates, openTool, onTool, canTime = true }) {
   const [pop, setPop] = useState(null);
   const activeVi = vessels.some((v) => v.id === activeId) ? colors[activeId] ?? 0 : null;
   const { visible, overflow } = splitTools(VESSEL_TOOLS);
@@ -308,7 +308,8 @@ export function VesselBar({ vessels, activeId, colors, mode, limitHit, onSelectA
         <div className="mt-vtools">
           {visible.map((t) => (
             <IconButton key={t.id} icon={t.icon} label={t.label} className={`mt-vtool${openTool === t.id ? ' active' : ''}`} pressed={pressedOf(toolStates[t.id])}
-              tooltip={toolStates[t.id] === 'part' ? `${t.label} (פעיל בחלק מהכלים)` : t.label} onClick={() => onTool(t.id)} />
+              tooltip={toolStates[t.id] === 'part' ? `${t.label} (פעיל בחלק מהכלים)` : t.label} onClick={() => onTool(t.id)}
+              disabled={t.id === 'time' && !canTime} disabledReason="בחר כלי פעיל כדי לחשב זמנים" />
           ))}
           <ToolOverflow items={overflow.map((t) => ({ ...t, pressed: pressedOf(toolStates[t.id]) }))} onPick={onTool} />
         </div>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Check, ChevronDown, Copy, Eye, EyeOff, Search, Trash2, X } from 'lucide-react';
 import Combobox from '../../ui/Combobox';
 import { searchPorts } from '../../data/ports';
@@ -9,10 +9,10 @@ import { Ltr, Mono, Num } from '../../ui/Ltr';
 import VesselTag from '../../ui/VesselTag';
 import { COMPARE_KNOTS, KIND_LABEL, inRange, metrics } from '../../map/scene';
 import { LISTS } from '../../data/vessels';
-import { UNITS, formatArea, formatBearing, formatDistance, formatDuration, formatEta, formatEtaShort, fromUnit, toUnit, travelHours } from '../../map/units';
+import { UNITS, formatArea, formatBearing, formatDistance, formatDuration, formatEta, fromInputValue, fromUnit, toInputValue, toUnit, travelHours, zoneLabel } from '../../map/units';
 import { fmtFull, rangeLabel, spanLabel } from '../../map/range';
 
-const NAMES = { distance: 'מרחק', radius: 'רדיוס חופשי', area: 'שטח', time: 'חישוב זמנים', height: 'גובה ופרופיל', terrain: 'חקירת שטח', prox: 'מעגלי קרבה', route: 'מסלול', arrival: 'חישוב הגעה' };
+const NAMES = { distance: 'מרחק', radius: 'רדיוס חופשי', area: 'שטח', time: 'חישוב זמנים', height: 'גובה ופרופיל', terrain: 'חקירת שטח', prox: 'מעגלי קרבה', route: 'מסלול' };
 const HEB = /[א-ת]/;
 
 /** מדד: תווית 12 משנית; ערך 16/600 ואחריו יחידה 12 משנית, הכול בתוך bdi ltr ("716.92 NM"). משך בעברית נשאר RTL. */
@@ -133,7 +133,7 @@ function SavedList({ items, selId, unit, max, onSelect, onToggle, onDelete }) {
 const circleAreaOf = (r) => Math.PI * r * r;
 
 /** פאנל יחיד (320px) לכלים הכלליים. "חקירת שטח" יש לה פאנל משלה: AreaPanel */
-export function GeneralPanel({ tool, onSpeed, onHover, live, m, unit, setUnit, items, selId, max, onSelect, onToggle, onDelete, onClose, onClearCurrent, onRadius }) {
+export function GeneralPanel({ tool, time, onSpeed, onHover, live, m, unit, setUnit, items, selId, max, onSelect, onToggle, onDelete, onClose, onClearCurrent, onRadius }) {
   const rows = [];
   const copy = [];
   if (m) {
@@ -143,9 +143,12 @@ export function GeneralPanel({ tool, onSpeed, onHover, live, m, unit, setUnit, i
       copy.push(`מרחק כולל: ${t.value} ${t.unit}`, `קטעים: ${m.segments}`, m.bearing == null ? '' : `כיוון: ${formatBearing(m.bearing)}`);
     } else if (tool === 'time') {
       const t = fd(m.total, unit);
-      const eta = formatEta(Date.now() + m.hours * 36e5);
-      rows.push(['מרחק כולל', t.value, t.unit], ['משך', formatDuration(m.hours)], ['שעת הגעה (יציאה עכשיו)', eta]);
-      copy.push(`מרחק כולל: ${t.value} ${t.unit}`, `מהירות: ${m.knots} קשר`, `משך: ${formatDuration(m.hours)}`, `שעת הגעה: ${eta}`);
+      const z = zoneLabel(time.tz);
+      const eta = formatEta(time.departMs + m.hours * 36e5, time.tz);
+      rows.push(['מרחק כולל', t.value, t.unit], ['משך', formatDuration(m.hours)]);
+      copy.push(...(time.originName ? [`מוצא: ${time.originName}`] : []), ...(time.destName ? [`יעד: ${time.destName}`] : []),
+        `מרחק כולל: ${t.value} ${t.unit}`, `מהירות: ${m.knots} קשר`, `משך: ${formatDuration(m.hours)}`,
+        `יציאה: ${formatEta(time.departMs, time.tz)} ${z}`, `שעת הגעה: ${eta} ${z} (הערכה בקו ישר)`);
     } else if (tool === 'height') {
       const conv = (v) => String(unit === 'ft' ? Math.round(v / 0.3048) : Math.round(v));
       const hu = unit === 'ft' ? 'ft' : 'm';
@@ -173,10 +176,12 @@ export function GeneralPanel({ tool, onSpeed, onHover, live, m, unit, setUnit, i
   return (
     <Panel id="mt-panel" title={NAMES[tool]} className="mt-panel" actions={<HeaderActions unit={unit} setUnit={setUnit} onClose={onClose} />}
       footer={<Actions copy={copy} clearDisabled={!live} onClear={onClearCurrent} />}>
+      {tool === 'time' && <TimeSetup time={time} />}
       {tool === 'time' && (
         <label className="mt-knots">
           <span className="mt-readout-label">מהירות (קשר)</span>
-          <KnotField value={m?.knots ?? 10} label="מהירות בקשרים" onValue={onSpeed} />
+          <KnotField value={m?.knots ?? time.knots} label="מהירות בקשרים" onValue={onSpeed} />
+          {time.fallback && <span className="mt-note">* מהירות הכלי מתחת ל-1 קשר, ולכן חושב ב-10 קשר.</span>}
         </label>
       )}
       {circleTool && (
@@ -194,9 +199,10 @@ export function GeneralPanel({ tool, onSpeed, onHover, live, m, unit, setUnit, i
       {m ? (
         <div className="mt-readouts">{rows.map(([l, v, u]) => <Readout key={l} label={l} value={v} unit={u} wide={l.startsWith('שעת')} />)}</div>
       ) : (
-        <p className="mt-empty">{circleTool ? 'לחץ על המפה כדי לבחור מרכז.' : tool === 'height' ? 'לחץ על המפה: נקודה לקריאת גובה, שתי נקודות ויותר לפרופיל.' : tool === 'time' ? 'לחץ על המפה: מוצא, נקודות ביניים ויעד.' : 'לחץ על המפה כדי להתחיל במדידה.'}</p>
+        <p className="mt-empty">{circleTool ? 'לחץ על המפה כדי לבחור מרכז.' : tool === 'height' ? 'לחץ על המפה: נקודה לקריאת גובה, שתי נקודות ויותר לפרופיל.' : tool === 'time' ? 'בחר מוצא ויעד, או לחץ על המפה: מוצא, נקודות ביניים ויעד.' : 'לחץ על המפה כדי להתחיל במדידה.'}</p>
       )}
-      {tool === 'time' && m && <CompareTable total={m.total} />}
+      {tool === 'time' && m && m.points >= 2 && <EtaRow eta={formatEta(time.departMs + m.hours * 36e5, time.tz)} tz={time.tz} />}
+      {tool === 'time' && m && m.points >= 2 && <CompareTable total={m.total} departMs={time.departMs} tz={time.tz} />}
       {tool === 'height' && m && m.points >= 2 && <ProfileChart samples={m.samples} stats={m.stats} unit={unit} onHover={onHover} />}
       <SavedList items={items} selId={selId} unit={unit} max={max} onSelect={onSelect} onToggle={onToggle} onDelete={onDelete} />
     </Panel>
@@ -294,6 +300,87 @@ export function ProximityPanel({ meta, targets, colors, all, radii, anyOn, unit,
   );
 }
 
+/** שעת הגעה עם תג אמינות: "הערכה בקו ישר" וטולטיפ (ריחוף ומקלדת) שמסביר מה לא נכלל בחישוב */
+function EtaRow({ eta, tz }) {
+  const tipId = useId();
+  return (
+    <div className="mt-readout wide">
+      <span className="mt-readout-label">שעת הגעה</span>
+      <span className="mt-readout-value mt-eta">
+        <Num>{eta}</Num>
+        <span className="mt-readout-unit">{zoneLabel(tz)}</span>
+        <span className="mt-esttag ui-chip tag" tabIndex={0} aria-describedby={tipId}>
+          הערכה בקו ישר
+          <span id={tipId} role="tooltip" className="mt-esttip">בלי יבשה, נתיבי שיט או מזג אוויר</span>
+        </span>
+      </span>
+    </div>
+  );
+}
+
+/** חיפוש (Combobox) של כלי או נמל: הבחירה מחזירה את הפריט */
+function PickBox({ label, placeholder, items, onPick, empty }) {
+  const [q, setQ] = useState('');
+  const groups = [{ id: 'g', label: undefined, icon: null, items: q.trim() ? items(q) : [] }];
+  const choose = (it) => { setQ(''); onPick(it.raw); };
+  return (
+    <div className="search mt-port-search">
+      <Search size={16} aria-hidden="true" />
+      <Combobox value={q} onChange={setQ} ariaLabel={label} placeholder={placeholder} inputClassName="" emptyText={empty} groups={groups}
+        onSelect={choose} onEnter={() => { const f = groups[0].items[0]; if (f) choose(f); }} />
+    </div>
+  );
+}
+const portItems = (q) => searchPorts(q).map((p) => ({ key: p.id, text: p.name, raw: p, render: () => <span className="search-hit"><Ltr className="cell-name">{p.name}</Ltr><span className="sub grow">{p.country}</span></span> }));
+
+const Seg = ({ label, value, options, onChange, className = '' }) => (
+  <div className={`mt-seg ${className}`.trim()} role="group" aria-label={label}>
+    {options.map(([v, text]) => <button key={v} type="button" aria-pressed={value === v} className={value === v ? 'active' : ''} onClick={() => onChange(v)}>{text}</button>)}
+  </div>
+);
+
+/**
+ * חלק הקלט של חישוב זמנים (שלב 13): מוצא (כלי / נמל / נקודה במפה), יעד (נמל או לחיצה במפה), שעת יציאה ואזור זמן.
+ * time: { originKind, setOriginKind, vessels, onPickVessel, onPickOriginPort, onPickDestPort, originName, destName, departMode, departMs, setDepart, tz, setTz }
+ */
+function TimeSetup({ time }) {
+  const vesselItems = (q) => {
+    const s = q.trim().toLowerCase();
+    return time.vessels.filter((v) => v.name.toLowerCase().includes(s) || v.imo.includes(s) || v.mmsi.includes(s)).slice(0, 8)
+      .map((v) => ({ key: v.id, text: v.name, raw: v, render: () => <span className="search-hit"><Ltr className="cell-name">{v.name}</Ltr><Mono className="sub grow">{v.imo}</Mono></span> }));
+  };
+  const [draftText, setDraftText] = useState(null);
+  const inputVal = draftText ?? toInputValue(time.departMs, time.tz);
+  return (
+    <>
+      <div className="mt-readout">
+        <span className="mt-readout-label">מוצא</span>
+        <Seg label="סוג מוצא" className="tm-seg3" value={time.originKind} onChange={time.setOriginKind} options={[['vessel', 'כלי'], ['port', 'נמל'], ['point', 'נקודה במפה']]} />
+        {time.originKind === 'vessel' && <PickBox label="חיפוש כלי למוצא" placeholder="חפש כלי (שם, IMO, MMSI)" items={vesselItems} onPick={time.onPickVessel} empty="לא נמצאו כלים" />}
+        {time.originKind === 'port' && <PickBox label="חיפוש נמל מוצא" placeholder="חפש נמל" items={portItems} onPick={time.onPickOriginPort} empty="לא נמצאו נמלים" />}
+        {time.originKind === 'point' && <span className="mt-note">לחץ על המפה לבחירת מוצא.</span>}
+        {time.originName && <span className="mt-readout-coord">{time.originName}</span>}
+      </div>
+      <div className="mt-readout">
+        <span className="mt-readout-label">יעד</span>
+        <PickBox label="חיפוש נמל יעד" placeholder={time.destName || 'חפש נמל, או לחץ על המפה'} items={portItems} onPick={time.onPickDestPort} empty="לא נמצאו נמלים" />
+        {time.destName && <span className="mt-readout-coord">{time.destName}</span>}
+        {time.notice && <span className="mt-note" role="alert">{time.notice}</span>}
+      </div>
+      <div className="mt-readout">
+        <span className="mt-readout-label">יציאה</span>
+        <Seg label="שעת יציאה" className="tm-seg2" value={time.departMode} onChange={(v) => time.setDepart(v, time.departMs)} options={[['now', 'עכשיו'], ['custom', 'תאריך ושעה']]} />
+        {time.departMode === 'custom' && (
+          <input type="datetime-local" className="ui-input sm mt-field" dir="ltr" aria-label={`תאריך ושעת יציאה (${zoneLabel(time.tz)})`} value={inputVal}
+            onChange={(e) => { setDraftText(e.target.value); const ms = fromInputValue(e.target.value, time.tz); if (Number.isFinite(ms)) time.setDepart('custom', ms); }}
+            onBlur={() => setDraftText(null)} />
+        )}
+        <Seg label="אזור זמן" className="tm-seg2" value={time.tz} onChange={(v) => { setDraftText(null); time.setTz(v); }} options={[['local', 'מקומי'], ['utc', 'UTC']]} />
+      </div>
+    </>
+  );
+}
+
 /** שדה מהירות בקשרים (מספר חיובי); allowEmpty: ריק = ביטול הערך */
 function KnotField({ value, onValue, label, placeholder, allowEmpty }) {
   const [text, setText] = useState(String(value));
@@ -309,14 +396,13 @@ function KnotField({ value, onValue, label, placeholder, allowEmpty }) {
   );
 }
 
-/** השוואת מהירויות 8/10/12/14 קשר: משך ושעת הגעה, ויציאה עכשיו */
-function CompareTable({ total }) {
-  const now = Date.now();
+/** השוואת מהירויות 8/10/12/14 קשר: משך ושעת הגעה, לפי שעת היציאה ואזור הזמן שנבחרו */
+function CompareTable({ total, departMs, tz }) {
   return (
     <div className="mt-compare">
       <h3>השוואה למהירויות אחרות</h3>
       <table>
-        <thead><tr><th scope="col">מהירות</th><th scope="col">משך</th><th scope="col">הגעה</th></tr></thead>
+        <thead><tr><th scope="col">מהירות</th><th scope="col">משך</th><th scope="col">הגעה ({zoneLabel(tz)})</th></tr></thead>
         <tbody>
           {COMPARE_KNOTS.map((k) => {
             const h = travelHours(total, k);
@@ -324,13 +410,12 @@ function CompareTable({ total }) {
               <tr key={k}>
                 <th scope="row"><bdi dir="ltr"><span className="num">{k}</span> <span className="mt-readout-unit">קשר</span></bdi></th>
                 <td>{formatDuration(h)}</td>
-                <td><Num>{formatEta(now + h * 36e5)}</Num></td>
+                <td><Num>{formatEta(departMs + h * 36e5, tz)}</Num></td>
               </tr>
             );
           })}
         </tbody>
       </table>
-      <p className="mt-note">קו ישר, בלי יבשה, נתיבי שיט או מזג אוויר.</p>
     </div>
   );
 }
@@ -382,61 +467,6 @@ export function RoutePanel({ meta, targets, colors, info, marks, anyOn, statsLis
         </div>
       )}
       <p className="mt-note">המסלול מחושב לאחור מהמיקום, המהירות והכיוון האחרונים. החצים מראים את כיוון התנועה, והתוויות את הזמן עד סוף הטווח.</p>
-    </Panel>
-  );
-}
-
-/** פאנל חישוב הגעה: יעד משותף (לחיצה על המפה או חיפוש נמל), מהירות אחידה אופציונלית, וטבלה: כלי | מרחק | משך | הגעה */
-export function ArrivalPanel({ meta, colors, dest, destName, uniform, anyOn, rows, multi, unit, setUnit, onUniform, onPickPort, onToggle, onClear, onClose }) {
-  const [q, setQ] = useState('');
-  const ports = q.trim() ? searchPorts(q) : [];
-  const groups = [{
-    id: 'ports', label: 'נמלים', icon: <Search size={16} aria-hidden="true" />,
-    items: ports.map((p) => ({ key: p.id, text: p.name, id: p.id, render: () => <span className="search-hit"><Ltr className="cell-name">{p.name}</Ltr><span className="sub grow">{p.country}</span></span> })),
-  }];
-  const copy = dest ? [`יעד: ${destName}`, ...rows.map((r) => `${r.vessel.name}: ${fd(r.distance, unit).value} ${fd(r.distance, unit).unit}, ${formatDuration(r.hours)}, הגעה ${formatEta(Date.now() + r.hours * 36e5)}`)] : [];
-  const anyFallback = rows.some((r) => r.fallback);
-  return (
-    <Panel id="mt-panel" title={NAMES.arrival} meta={meta} className="mt-panel" actions={<HeaderActions unit={unit} setUnit={setUnit} onClose={onClose} />}
-      footer={(
-        <Actions copy={copy} clearDisabled={!dest} onClear={onClear}>
-          <Button variant="icon" size="sm" aria-pressed={!anyOn} aria-label={anyOn ? 'כבה את שכבת ההגעה' : 'הפעל את שכבת ההגעה'} onClick={onToggle}
-            icon={anyOn ? <Eye size={16} aria-hidden="true" /> : <EyeOff size={16} aria-hidden="true" />} />
-        </Actions>
-      )}>
-      <div className="mt-readout">
-        <span className="mt-readout-label">יעד {multi ? 'משותף' : ''}</span>
-        <div className="search mt-port-search">
-          <Search size={16} aria-hidden="true" />
-          <Combobox value={q} onChange={setQ} ariaLabel="חיפוש נמל יעד" placeholder={dest ? destName : 'חפש נמל, או לחץ על המפה'} inputClassName=""
-            emptyText="לא נמצאו נמלים" groups={groups} onSelect={(it) => { setQ(''); onPickPort(it.id); }} onEnter={() => { if (ports[0]) { setQ(''); onPickPort(ports[0].id); } }} />
-        </div>
-        {dest && <span className="mt-readout-coord">{destName}</span>}
-      </div>
-      <label className="mt-knots">
-        <span className="mt-readout-label">{multi ? 'מהירות אחידה (קשר, אופציונלי)' : 'מהירות (קשר, אופציונלי)'}</span>
-        <KnotField value={uniform ?? ''} label="מהירות אחידה בקשרים" placeholder="מהירות הכלי" onValue={onUniform} allowEmpty />
-      </label>
-      {!anyOn && <p className="mt-empty">השכבה כבויה. לחץ על העין כדי להפעיל.</p>}
-      {dest ? (
-        <div className="mt-compare">
-          <table>
-            <thead><tr><th scope="col">כלי</th><th scope="col">מרחק ({UNITS[unit].short})</th><th scope="col">משך</th><th scope="col">הגעה</th></tr></thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.vessel.id}>
-                  <th scope="row"><span className="mt-rowname" dir="ltr"><Swatch vi={colors[r.vessel.id]} /><Ltr>{r.vessel.name}</Ltr></span></th>
-                  <td><Num>{fd(r.distance, unit).value}</Num></td>
-                  <td>{formatDuration(r.hours)}{r.fallback ? ' *' : ''}</td>
-                  <td><Num>{formatEtaShort(Date.now() + r.hours * 36e5)}</Num></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {anyFallback && <p className="mt-note">* מהירות הכלי מתחת ל-1 קשר, ולכן חושב ב-10 קשר.</p>}
-          <p className="mt-note">קו ישר, בלי יבשה, נתיבי שיט או מזג אוויר.</p>
-        </div>
-      ) : <p className="mt-empty">בחר יעד: לחיצה על המפה או חיפוש נמל.</p>}
     </Panel>
   );
 }

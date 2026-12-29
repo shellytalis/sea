@@ -75,7 +75,7 @@ const dist = (m, unit) => { const f = formatDistance(m, unit); return `${f.value
 
 /**
  * items: מדידות שמורות; draft+cursor: טיוטה; edit: האובייקט שעורכים (ידיות);
- * vessels: [{ vessel, vi, active, radii?, route?: { track, hours, marks }, arrival?: { dest, editable } }]
+ * vessels: [{ vessel, vi, active, radii?, route?: { track, hours, marks } }]
  * מחזיר { features, chips, handles }; handles: { key, lngLat, idx, id } (id = 'draft' או מזהה שמור)
  */
 export function buildScene({ items, draft, cursor, edit, vessels, unit, mask = null }) {
@@ -93,7 +93,10 @@ export function buildScene({ items, draft, cursor, edit, vessels, unit, mask = n
       }
       if (g.kind === 'time' && pts.length >= 1) {
         chips.push({ key: `${key}-o`, lngLat: pts[0], text: 'מוצא', color: 'draw', strong: true, anchor: 'top', offset: [0, 12] });
+        for (let i = 1; i < pts.length - 1; i++) chips.push({ key: `${key}-m${i}`, lngLat: pts[i], text: `ביניים ${i}`, color: 'draw', anchor: 'top', offset: [0, 12] });
         if (pts.length >= 2) chips.push({ key: `${key}-d`, lngLat: pts[pts.length - 1], text: 'יעד', color: 'draw', strong: true, anchor: 'top', offset: [0, 12] });
+        // כיוון הנסיעה של כלי המוצא: חץ קצר במוצא, לתצוגה בלבד (לא משפיע על החישוב)
+        if (Number.isFinite(g.course)) arrows.push({ key: `${key}-course`, lngLat: pts[0], rotation: g.course, vi: 0 });
       } else if (pts.length >= 3) chips.push({ key: `${key}-t`, lngLat: pts[pts.length - 1], text: dist(pathLength(pts), unit), color: 'draw', strong: true, anchor: 'top', offset: [0, 14] });
     } else if (isPolygon(g.kind)) {
       const pts = g.points;
@@ -152,11 +155,6 @@ export function buildScene({ items, draft, cursor, edit, vessels, unit, mask = n
           if (track[mid] && track[mid - 1]) arrows.push({ key: `${e.vessel.id}-ra${h}`, lngLat: track[mid].ll, rotation: bearing(track[mid].ll, track[mid - 1].ll), vi: e.vi, dim: !e.active });
         }
       }
-    }
-    if (e.arrival?.dest) {
-      features.push(feat({ type: 'LineString', coordinates: lineThrough([c, e.arrival.dest]) }, { ...base, pat: e.vi }));
-      chip('arr', greatCircle(c, e.arrival.dest, 2)[1], `${name} · ${dist(distance(c, e.arrival.dest), unit)}`, { anchor: 'bottom', offset: [0, -8] });
-      if (e.arrival.editable && e.active) handles.push({ key: 'ha', lngLat: e.arrival.dest, idx: 'd', id: 'arrival' });
     }
   }
   return { features, chips, handles, arrows };

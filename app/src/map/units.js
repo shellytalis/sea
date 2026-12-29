@@ -36,20 +36,41 @@ export function formatDuration(hours) {
   return out.length ? out.join(', ') : '0 דקות';
 }
 
-/** שעת הגעה: dd.mm.yyyy HH:mm (שעון מקומי) */
-export function formatEta(ms) {
-  if (!Number.isFinite(ms)) return '—';
+/** שדות תאריך ושעה באזור הזמן הנבחר: 'local' (שעון מקומי) או 'utc' */
+const parts = (ms, tz) => {
   const d = new Date(ms);
-  const p = (n) => String(n).padStart(2, '0');
-  return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  const u = tz === 'utc';
+  return { D: u ? d.getUTCDate() : d.getDate(), M: (u ? d.getUTCMonth() : d.getMonth()) + 1, Y: u ? d.getUTCFullYear() : d.getFullYear(), h: u ? d.getUTCHours() : d.getHours(), m: u ? d.getUTCMinutes() : d.getMinutes() };
+};
+const p2 = (n) => String(n).padStart(2, '0');
+
+/** שעת הגעה: dd.mm.yyyy HH:mm (שעון מקומי כברירת מחדל, או UTC) */
+export function formatEta(ms, tz = 'local') {
+  if (!Number.isFinite(ms)) return '—';
+  const t = parts(ms, tz);
+  return `${p2(t.D)}.${p2(t.M)}.${t.Y} ${p2(t.h)}:${p2(t.m)}`;
 }
 
 /** שעת הגעה קצרה לטבלאות: dd.mm HH:mm */
-export function formatEtaShort(ms) {
+export function formatEtaShort(ms, tz = 'local') {
   if (!Number.isFinite(ms)) return '—';
-  const d = new Date(ms);
-  const p = (n) => String(n).padStart(2, '0');
-  return `${p(d.getDate())}.${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  const t = parts(ms, tz);
+  return `${p2(t.D)}.${p2(t.M)} ${p2(t.h)}:${p2(t.m)}`;
+}
+
+/** תווית אזור הזמן שמוצמדת לשעת הגעה */
+export const zoneLabel = (tz) => (tz === 'utc' ? 'UTC' : 'מקומי');
+
+/** ערך לשדה datetime-local (YYYY-MM-DDTHH:mm) באזור הזמן הנבחר */
+export function toInputValue(ms, tz = 'local') {
+  const t = parts(ms, tz);
+  return `${t.Y}-${p2(t.M)}-${p2(t.D)}T${p2(t.h)}:${p2(t.m)}`;
+}
+
+/** ההפך: ערך datetime-local שנקרא באזור הזמן הנבחר -> ms. NaN אם לא תקין */
+export function fromInputValue(str, tz = 'local') {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(str ?? '')) return NaN;
+  return tz === 'utc' ? Date.parse(`${str}:00Z`) : new Date(`${str}:00`).getTime();
 }
 
 const KEY = 'sea-map-unit';

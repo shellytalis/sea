@@ -5,12 +5,12 @@ import { MAX_VESSELS, addVessel, removeVessel } from './vesselColors';
 /**
  * סט כלי השיט: state ברמת האפליקציה, בזיכרון בלבד (לא ב-URL). נשמר בניווט בתוך האפליקציה, לא ברענון.
  * כולל: הכלים בסט (עד 10), הכלי הפעיל, הבחירה בבורר ("כל הכלים" = mode 'all', כלי בודד = 'single'), צבע לכל כלי (vesselColors.js), מצב השכבות לכל כלי
- * (נשמר גם אחרי הסרה מהסט), והגדרות משותפות: רדיוסי קרבה, טווח תאריכים, יעד הגעה.
+ * (נשמר גם אחרי הסרה מהסט), והגדרות משותפות: רדיוסי קרבה, טווח תאריכים.
  */
 export const MAX_SET = MAX_VESSELS;
 const NM = 1852;
 export const DEFAULT_RADII = [5, 10, 20].map((n) => n * NM);
-export const EMPTY_LAYERS = { prox: false, route: false, arrival: false };
+export const EMPTY_LAYERS = { prox: false, route: false };
 
 const initial = {
   ids: [],
@@ -23,7 +23,6 @@ const initial = {
   radii: DEFAULT_RADII,
   range: DEFAULT_RANGE,
   marks: true,
-  arrival: { dest: null, destName: '', speed: null },
 };
 
 const Ctx = createContext(null);
@@ -79,7 +78,6 @@ export function VesselSetProvider({ children }) {
     setRadii(radii) { commit((x) => ({ ...x, radii })); },
     setRange(range) { commit((x) => ({ ...x, range })); },
     setMarks(marks) { commit((x) => ({ ...x, marks })); },
-    setArrival(patch) { commit((x) => ({ ...x, arrival: { ...x.arrival, ...patch } })); },
     showToast,
   }), [commit, showToast, dismissToast]);
 

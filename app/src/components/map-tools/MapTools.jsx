@@ -2,10 +2,9 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { circlePolygon, distance } from '../../map/geodesy';
 import { demoTrack, trackStats } from '../../map/route';
 import { resolveRange } from '../../map/range';
-import { PORTS } from '../../data/ports';
 import { addToolLayers, setToolData } from '../../map/layers';
 import { DEFAULT_KNOTS, buildScene, isCircle, isPolygon, metrics, withCursor } from '../../map/scene';
-import { travelHours, useUnit } from '../../map/units';
+import { useUnit } from '../../map/units';
 import useMarkers from '../../map/useMarkers';
 import { DEFAULT_RADII, useVesselSet } from '../../state/vesselSet';
 import { byColor } from '../../state/vesselColors';
@@ -22,19 +21,18 @@ import AreaEventCard from './AreaEventCard';
 import AreaPanel from './AreaPanel';
 import { GeneralToolbar, VesselBar } from './Toolbars';
 import MapCluster from './MapCluster';
-import { ArrivalPanel, GeneralPanel, ProximityPanel, RoutePanel } from './ToolPanel';
+import { GeneralPanel, ProximityPanel, RoutePanel } from './ToolPanel';
 
 const MAX_SAVED = 5;
 const MAX_CIRCLES = 3;
 const NO_EVENTS = [];
 const DRAW = ['distance', 'radius', 'area', 'time', 'height', 'terrain'];
-const LAYER_KEYS = ['prox', 'route', 'arrival'];
+const LAYER_KEYS = ['prox', 'route'];
 let seq = 0;
 const uid = () => `m${++seq}`;
 
 /** נוסח הנחיה: [ארוך, קצר]; הקצר מוצג כשרוחב המפה קטן (container query) */
 function hintFor(tool, draft, items) {
-  if (tool?.family === 'vessel' && tool.id === 'arrival') return ['לחיצה על המפה: בחירת יעד (או חיפוש נמל בפאנל) · גרירת ידית: עריכה · Esc: סגירת הכלי', 'לחיצה: יעד · Esc: סגירה'];
   if (!tool || tool.family !== 'general' || !DRAW.includes(tool.id)) return null;
   if (tool.id === 'terrain') {
     return null; // שלב 5ה: ההנחיה בפאנל (AreaPanel), לא בשורה צפה על המפה
@@ -59,13 +57,18 @@ function hintFor(tool, draft, items) {
  */
 export default function MapTools({ map, vessels, onActivate, onSelectVessel, blockRef, children }) {
   const vs = useVesselSet();
-  const { ids, activeId, mode, layers, radii, range, marks, arrival: arr, colors } = vs.state;
+  const { ids, activeId, mode, layers, radii, range, marks, colors } = vs.state;
   const [tool, setTool] = useState(null);
   const [items, setItems] = useState([]);
   const [draft0, setDraft] = useState(null);
   const [cursor, setCursor] = useState(null);
   const [selId, setSelId] = useState(null);
   const [timeSpeed, setTimeSpeed] = useState(DEFAULT_KNOTS);
+  // חישוב זמנים (שלב 13): סוג המוצא, שעת היציאה ואזור הזמן. שם המוצא/היעד והערת מהירות נשמרים על הטיוטה/המדידה עצמה
+  const [originKind, setOriginKind] = useState('point');
+  const [depart, setDepartState] = useState({ mode: 'now', ms: null });
+  const [tz, setTz] = useState('local');
+  const [timeNotice, setTimeNotice] = useState('');
   const [watch, setWatch] = useState({});
   const [hoverLL, setHoverLL] = useState(null);
   const [unit, setUnit] = useUnit();
@@ -92,8 +95,7 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
   st.current = { tool, items, draft, selId, timeSpeed, targetIds, tpoints, terrainClosed: ts.closed, tCount: filledCount(ts) };
 
   const drawing = tool?.family === 'general' && DRAW.includes(tool.id);
-  const arrivalTool = tool?.family === 'vessel' && tool.id === 'arrival';
-  const picking = drawing || arrivalTool;
+  const picking = drawing;
   const selected = drawing ? (tool.id === 'terrain' ? terrainItem : items.find((i) => i.id === selId && i.kind === tool.id)) : undefined;
 
   const commit = useCallback((g) => {
@@ -119,7 +121,7 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
     if (!d || isCircle(d.kind)) return;
     if (d.kind === 'terrain') { applyTerrain('close'); return; }
     if (d.points.length < (isPolygon(d.kind) ? 3 : 2)) return;
-    commit({ kind: d.kind, points: d.points, ...(d.kind === 'time' ? { speed: st.current.timeSpeed } : {}) });
+    commit({ kind: d.kind, points: d.points, ...(d.kind === 'time' ? { speed: st.current.timeSpeed, course: d.course, fallback: d.fallback, originName: d.originName, destName: d.destName } : {}) });
   }, [commit, applyTerrain]);
 
   const pickGeneral = (id) => {
@@ -158,6 +160,44 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
     vs.setLayer(targetIds, key, !anyOn);
   };
 
+  // ===== חישוב זמנים (שלב 13): מוצא (כלי / נמל / נקודה), יעד (נמל או לחיצה), יציאה ואזור זמן =====
+  const timeIsOpen = tool?.family === 'general' && tool.id === 'time';
+  const startTime = (ll, extra) => {
+    if (st.current.items.length >= MAX_SAVED) { setTimeNotice('הגעת ל-5 מדידות: מחק אחת כדי להמשיך.'); return; }
+    setTimeNotice(''); setSelId(null); setCursor(null);
+    setDraft({ kind: 'time', points: [ll], ...extra });
+    fit([ll]);
+  };
+  const pickOriginVessel = (v) => {
+    const slow = !(v.speed >= 1);
+    setTimeSpeed(slow ? DEFAULT_KNOTS : v.speed);
+    startTime([v.lon, v.lat], { course: v.course, fallback: slow, originName: v.name });
+  };
+  const pickOriginPort = (p) => startTime([p.lon, p.lat], { originName: p.name });
+  const pickDestPort = (p) => {
+    const ll = [p.lon, p.lat];
+    const d = st.current.draft;
+    const sel = st.current.items.find((i) => i.id === st.current.selId && i.kind === 'time');
+    if (d?.kind === 'time' && d.points.length >= 1) {
+      setTimeNotice('');
+      commit({ kind: 'time', points: [...d.points, ll], speed: st.current.timeSpeed, course: d.course, fallback: d.fallback, originName: d.originName, destName: p.name });
+      fit([...d.points, ll]);
+    } else if (sel) {
+      setTimeNotice('');
+      setItems((l) => l.map((x) => (x.id === sel.id ? { ...x, points: [...x.points.slice(0, -1), ll], destName: p.name } : x)));
+      fit([...sel.points.slice(0, -1), ll]);
+    } else setTimeNotice('בחר מוצא לפני היעד.');
+  };
+  /** הקיצור מסרגל כלי השיט: פותח את חישוב הזמנים עם הכלי הפעיל כמוצא (לחיצה חוזרת סוגרת) */
+  const toggleTimeFromVessel = () => {
+    if (timeIsOpen) { closeTool(); return; }
+    if (!active) return;
+    setDraft(null); setCursor(null); setSelId(null);
+    setTool({ family: 'general', id: 'time' });
+    setOriginKind('vessel');
+    pickOriginVessel(active);
+  };
+
   // סט ריק: אין כלי שיט, ולכן גם פאנל כלי שיט נסגר
   useEffect(() => { if (!setVessels.length) setTool((t) => (t?.family === 'vessel' ? null : t)); }, [setVessels.length]);
 
@@ -175,13 +215,7 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
   useEffect(() => {
     if (!map) return undefined;
     const isDrawing = () => { const t = st.current.tool; return t?.family === 'general' && DRAW.includes(t.id); };
-    const isArrival = () => { const t = st.current.tool; return t?.family === 'vessel' && t.id === 'arrival'; };
     const onClick = (e) => {
-      if (isArrival()) {
-        vs.setArrival({ dest: [e.lngLat.lng, e.lngLat.lat], destName: 'נקודה על המפה' });
-        vs.setLayer(st.current.targetIds, 'arrival', true);
-        return;
-      }
       if (!isDrawing()) return;
       const { tool: t, draft: d, items: list } = st.current;
       const ll = [e.lngLat.lng, e.lngLat.lat];
@@ -221,7 +255,6 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
     const onDbl = () => { if (isDrawing() && !isCircle(st.current.tool.id)) finish(); };
     let raf = 0;
     const onMove = (e) => {
-      if (isArrival()) { map.getCanvas().style.cursor = 'crosshair'; return; }
       if (!isDrawing()) return;
       map.getCanvas().style.cursor = 'crosshair'; // MapView מאפס סמן ביציאה מסמל כלי
       if (!st.current.draft) return;
@@ -233,7 +266,7 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
     map.on('dblclick', onDbl);
     map.on('mousemove', onMove);
     return () => { cancelAnimationFrame(raf); map.off('click', onClick); map.off('dblclick', onDbl); map.off('mousemove', onMove); };
-  }, [map, commit, finish, vs]);
+  }, [map, commit, finish]);
 
   // סמן crosshair, ללא זום בלחיצה כפולה, וחסימת בחירת כלי מסמל במהלך ציור
   useEffect(() => {
@@ -297,11 +330,10 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
         active: v.id === activeId,
         radii: layers[v.id]?.prox ? radii : null,
         route: tracks[v.id] ? { track: tracks[v.id], hours: rr.hours, marks } : null,
-        arrival: layers[v.id]?.arrival && arr.dest ? { dest: arr.dest, editable: arrivalTool } : null,
       })),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [items, draft, cursor, selId, tool, unit, explore, terrainItem, setVessels, layers, radii, tracks, rr.hours, marks, arr.dest, arrivalTool, activeId, colors],
+    [items, draft, cursor, selId, tool, unit, explore, terrainItem, setVessels, layers, radii, tracks, rr.hours, marks, activeId, colors],
   );
   featuresRef.current = scene.features;
   useEffect(() => { if (map) setToolData(map, scene.features); }, [map, scene.features]);
@@ -313,11 +345,10 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
       pts[h.idx] = ll;
       return { ...g, points: pts };
     };
-    if (h.id === 'arrival') { vs.setArrival({ dest: ll, destName: 'נקודה על המפה' }); return; }
     if (st.current.tool?.id === 'terrain' && (h.id === 'draft' || h.id === 'terrain')) { tdispatch({ type: 'movePoint', index: h.idx, ll }); return; } // עדכון השורה ברשימה המשותפת
     if (h.id === 'draft') setDraft((d) => (d ? upd(d) : d));
     else setItems((l) => l.map((x) => (x.id === h.id ? upd(x) : x)));
-  }, [vs]);
+  }, []);
   const rawLive = draft ? withCursor(draft, cursor) : selected;
   const live = rawLive && rawLive.kind === 'time' && rawLive.speed == null ? { ...rawLive, speed: timeSpeed } : rawLive;
   const m = metrics(live);
@@ -398,6 +429,13 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
   const meta = mode === 'all' ? <bdi dir="ltr">ALL VESSELS (<span className="num">{setVessels.length}</span>)</bdi> : active ? <bdi dir="ltr">{active.name}</bdi> : null;
   const anyOn = (key) => targets.some((v) => layers[v.id]?.[key]);
 
+  const departMs = depart.mode === 'now' ? Date.now() : depart.ms;
+  const timeProps = {
+    originKind, setOriginKind: (k) => { setOriginKind(k); setTimeNotice(''); }, vessels, onPickVessel: pickOriginVessel, onPickOriginPort: pickOriginPort, onPickDestPort: pickDestPort,
+    originName: live?.originName ?? '', destName: live?.destName ?? '', notice: timeNotice, fallback: !!live?.fallback, knots: timeSpeed,
+    departMode: depart.mode, departMs, setDepart: (mode, ms) => setDepartState({ mode, ms: mode === 'custom' ? (ms ?? Date.now()) : null }), tz, setTz,
+  };
+
   let panel = null;
   if (isTerrain) {
     panel = (
@@ -412,7 +450,7 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
     );
   } else if (drawing) {
     panel = (
-      <GeneralPanel tool={tool.id} onHover={setHoverLL} onSpeed={(k) => { if (selected) patchSel((x) => ({ ...x, speed: k })); else setTimeSpeed(k); }} live={!!live} m={m} unit={unit} setUnit={setUnit} items={items} selId={selId} max={MAX_SAVED}
+      <GeneralPanel tool={tool.id} time={timeProps} onHover={setHoverLL} onSpeed={(k) => { if (selected) patchSel((x) => ({ ...x, speed: k })); else setTimeSpeed(k); }} live={!!live} m={m} unit={unit} setUnit={setUnit} items={items} selId={selId} max={MAX_SAVED}
         onSelect={(id) => {
           const it = items.find((x) => x.id === id);
           setDraft(null); setCursor(null); setSelId(id);
@@ -439,32 +477,16 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
         <RoutePanel meta={meta} targets={targets} colors={colors} info={rr} marks={marks} anyOn={anyOn('route')} statsList={statsList} unit={unit} setUnit={setUnit}
           onMarks={vs.setMarks} onToggle={() => setEye('route')} onClose={close} onClear={() => { vs.setLayer(targetIds, 'route', false); close(); }} />
       );
-    } else if (tool.id === 'arrival') {
-      const rows = targets.map((v) => {
-        const from = [v.lon, v.lat];
-        const d = arr.dest ? distance(from, arr.dest) : 0;
-        const slow = !(v.speed >= 1);
-        const knots = arr.speed ?? (slow ? DEFAULT_KNOTS : v.speed);
-        return { vessel: v, distance: d, knots, fallback: arr.speed == null && slow, hours: travelHours(d, knots) };
-      });
-      panel = (
-        <ArrivalPanel meta={meta} colors={colors} dest={arr.dest} destName={arr.destName} uniform={arr.speed} anyOn={anyOn('arrival')} rows={rows} multi={mode === 'all'}
-          unit={unit} setUnit={setUnit} onUniform={(k) => vs.setArrival({ speed: k })}
-          onPickPort={(pid) => {
-            const p = PORTS.find((x) => x.id === pid);
-            vs.setArrival({ dest: [p.lon, p.lat], destName: p.name });
-            vs.setLayer(targetIds, 'arrival', true);
-            fit([[p.lon, p.lat], ...targets.map((v) => [v.lon, v.lat])]);
-          }}
-          onToggle={() => setEye('arrival')} onClear={() => { vs.setArrival({ dest: null, destName: '', speed: null }); vs.setLayer(targetIds, 'arrival', false); close(); }} onClose={close} />
-      );
     }
   }
 
-  const toolStates = Object.fromEntries(LAYER_KEYS.map((k) => {
-    const n = targets.filter((v) => layers[v.id]?.[k]).length;
-    return [k, n === 0 ? 'off' : n === targets.length ? 'on' : 'part'];
-  }));
+  const toolStates = {
+    ...Object.fromEntries(LAYER_KEYS.map((k) => {
+      const n = targets.filter((v) => layers[v.id]?.[k]).length;
+      return [k, n === 0 ? 'off' : n === targets.length ? 'on' : 'part'];
+    })),
+    time: tool?.family === 'general' && tool.id === 'time' ? 'on' : 'off',
+  };
   const hasSet = setVessels.length > 0;
 
   return (
@@ -494,7 +516,7 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
 
           onRemove={vs.remove} onClear={vs.clear}
           range={{ from: rr.from, to: rr.to, preset: range.preset }} onRange={vs.setRange}
-          toolStates={toolStates} openTool={tool?.family === 'vessel' ? tool.id : null} onTool={toggleLayer} />
+          toolStates={toolStates} openTool={tool?.family === 'vessel' ? tool.id : tool?.family === 'general' && tool.id === 'time' ? 'time' : null} onTool={(k) => (k === 'time' ? toggleTimeFromVessel() : toggleLayer(k))} canTime={!!active} />
       )}
     </>
   );

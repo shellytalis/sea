@@ -192,7 +192,7 @@ export function GeneralPanel({ tool, time, onSpeed, onHover, live, m, unit, setU
       footer={tool === 'time'
         ? <Actions copy={copy} hideClear />
         : <Actions copy={copy} clearDisabled={!live} onClear={onClearCurrent} />}>
-      {tool === 'time' && <TimeSetup time={time} knots={m?.knots ?? time.knots} onSpeed={onSpeed} answer={time.readMode && m && m.points >= 2 ? <><TimeAnswer eta={formatEta(time.departMs + m.hours * 36e5, time.tz)} tz={time.tz} hours={m.hours} distance={fd(m.total, unit)} />{!time.speedStats && <CompareTable total={m.total} departMs={time.departMs} tz={time.tz} />}</> : null} />}
+      {tool === 'time' && <TimeSetup time={time} knots={m?.knots ?? time.knots} onSpeed={onSpeed} answer={time.readMode && m && m.points >= 2 ? <><TimeAnswer eta={formatEta(time.departMs + m.hours * 36e5, time.tz)} hours={m.hours} distance={fd(m.total, unit)} />{!time.speedStats && <CompareTable total={m.total} departMs={time.departMs} tz={time.tz} />}</> : null} />}
       {circleTool && (
         <>
           <label className="mt-radius">
@@ -308,15 +308,13 @@ export function ProximityPanel({ meta, targets, colors, all, radii, anyOn, unit,
 }
 
 /** התשובה: שעת הגעה גדולה עם אזור הזמן, מתחתיה משך ומרחק, ושורה מעומעמת "הערכה בקו ישר" */
-function TimeAnswer({ eta, tz, hours, distance }) {
+function TimeAnswer({ eta, hours, distance }) {
   return (
     <div className="mt-answer">
       <div className="mt-answer-eta">
         <Num>{eta}</Num>
-        <span className="mt-readout-unit">{zoneLabel(tz)}</span>
       </div>
       <div className="mt-answer-sub">{formatDuration(hours)} · <Ltr><span className="num">{distance.value}</span> <span className="mt-readout-unit">{distance.unit}</span></Ltr></div>
-      <p className="mt-answer-note">הערכה בקו ישר</p>
     </div>
   );
 }
@@ -426,7 +424,7 @@ function SpeedTable({ time, onSpeed }) {
 function PrimaryAction({ time }) {
   const tipId = useId();
   const reason = 'הזן מהירות כדי להתחיל';
-  if (time.phase === 'draw') return <p className="mt-note tm-keys">לחיצה כפולה = יעד · Backspace = מחיקת נקודה · Esc = חזרה להגדרה</p>;
+  if (time.phase === 'draw') return null;
   if (time.phase === 'result') return <Button className="tm-primary" onClick={time.onNewRoute}>מסלול חדש</Button>;
   if (time.speedValid) return <Button variant="primary" className="tm-primary" onClick={time.onStart}>שרטט במפה</Button>;
   return (
@@ -450,7 +448,7 @@ function TimeSetup({ time, knots, onSpeed, answer }) {
     <>
       {isVessel && <SpeedTable key={time.vesselId} time={time} onSpeed={onSpeed} />}
       <DepartSpeed time={time} knots={knots} onSpeed={onSpeed} hideSpeed={isVessel} autoFocusSpeed={setup && !isVessel} />
-      <div className="tm-places">{origin}{dest}</div>
+      <div className="tm-places">{origin}{time.destName && dest}</div>
       {time.phase === 'result' && answer}
       <PrimaryAction time={time} />
     </>

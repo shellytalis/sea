@@ -192,7 +192,7 @@ export function GeneralPanel({ tool, time, onSpeed, onHover, live, m, unit, setU
       footer={tool === 'time'
         ? <Actions copy={copy} hideClear />
         : <Actions copy={copy} clearDisabled={!live} onClear={onClearCurrent} />}>
-      {tool === 'time' && <TimeSetup time={time} knots={m?.knots ?? time.knots} onSpeed={onSpeed} total={time.readMode && m && m.points >= 2 ? m.total : null} />}
+      {tool === 'time' && <TimeSetup time={time} knots={m?.knots ?? time.knots} onSpeed={onSpeed} answer={time.readMode && m && m.points >= 2 ? <><TimeAnswer eta={formatEta(time.departMs + m.hours * 36e5, time.tz)} tz={time.tz} hours={m.hours} distance={fd(m.total, unit)} />{!time.speedStats && <CompareTable total={m.total} departMs={time.departMs} tz={time.tz} />}</> : null} />}
       {circleTool && (
         <>
           <label className="mt-radius">
@@ -210,8 +210,6 @@ export function GeneralPanel({ tool, time, onSpeed, onHover, live, m, unit, setU
       ) : (
         <p className="mt-empty">{circleTool ? 'לחץ על המפה כדי לבחור מרכז.' : tool === 'height' ? 'לחץ על המפה: נקודה לקריאת גובה, שתי נקודות ויותר לפרופיל.' : tool === 'time' ? 'בחר מוצא ויעד, או לחץ על המפה: מוצא, נקודות ביניים ויעד.' : 'לחץ על המפה כדי להתחיל במדידה.'}</p>
       )}
-      {tool === 'time' && time.readMode && m && m.points >= 2 && <TimeAnswer eta={formatEta(time.departMs + m.hours * 36e5, time.tz)} tz={time.tz} hours={m.hours} distance={fd(m.total, unit)} />}
-      {tool === 'time' && time.readMode && m && m.points >= 2 && !time.speedStats && <CompareTable total={m.total} departMs={time.departMs} tz={time.tz} />}
       {tool === 'height' && m && m.points >= 2 && <ProfileChart samples={m.samples} stats={m.stats} unit={unit} onHover={onHover} />}
       {tool !== 'time' && <SavedList items={items} selId={selId} unit={unit} max={max} onSelect={onSelect} onToggle={onToggle} onDelete={onDelete} />}
     </Panel>
@@ -337,8 +335,8 @@ function PlaceField({ label, optional, placeholder, name, vessels, onPick, readO
   return (
     <div className="mt-readout">
       <span className="mt-readout-label">{label}{optional && <> <span className="tm-opt">(רשות)</span></>}</span>
-      <div className="search mt-port-search" onFocusCapture={(e) => e.target.select?.()} onBlurCapture={() => setQ(null)}>
-        <Search size={16} aria-hidden="true" />
+      <div className={`search mt-port-search${readOnly ? ' ro' : ''}`} onFocusCapture={(e) => e.target.select?.()} onBlurCapture={() => setQ(null)}>
+        {!readOnly && <Search size={16} aria-hidden="true" />}
         {readOnly
           ? <input value={name} readOnly dir="auto" aria-label={label} placeholder={placeholder} />
           : <Combobox value={q ?? name} onChange={setQ} ariaLabel={label} placeholder={placeholder} inputDir="auto" inputClassName="" emptyText="לא נמצאו כלים או נמלים" groups={groups}
@@ -356,7 +354,13 @@ function DepartSpeed({ time, knots, onSpeed, hideSpeed, autoFocusSpeed }) {
   const close = () => { setOpen(false); setTxt(null); };
   return (
     <>
-      <div className="tm-row">
+      <div className={`tm-row${hideSpeed ? ' one' : ''}`}>
+        {!hideSpeed && (
+          <label className="mt-readout tm-speed">
+            <span className="mt-readout-label">מהירות (קשר)</span>
+            <KnotField autoFocus={autoFocusSpeed} value={knots} label="מהירות בקשרים" placeholder="קשר" allowEmpty={time.phase === 'setup'} onValue={onSpeed} />
+          </label>
+        )}
         <div className="mt-readout">
           <span className="mt-readout-label" id="tm-dep-l">יציאה</span>
           <Popover open={open} onClose={close} className="tm-pop" panelProps={{ role: 'dialog', 'aria-label': 'יציאה' }}
@@ -370,12 +374,6 @@ function DepartSpeed({ time, knots, onSpeed, hideSpeed, autoFocusSpeed }) {
             <Button size="sm" disabled={time.departMode === 'now'} onClick={() => { setTxt(null); time.setDepart('now'); }}>עכשיו</Button>
           </Popover>
         </div>
-        {!hideSpeed && (
-          <label className="mt-readout">
-            <span className="mt-readout-label">מהירות (קשר)</span>
-            <KnotField autoFocus={autoFocusSpeed} value={knots} label="מהירות בקשרים" placeholder="קשר" allowEmpty={time.phase === 'setup'} onValue={onSpeed} />
-          </label>
-        )}
       </div>
       {time.fallback && !hideSpeed && <span className="mt-note">* מהירות הכלי מתחת ל-1 קשר, ולכן חושב ב-10 קשר.</span>}
     </>
@@ -386,7 +384,7 @@ function DepartSpeed({ time, knots, onSpeed, hideSpeed, autoFocusSpeed }) {
  * מוצא שהוא כלי עם נתוני מהירות (דמה: 7 ימים אחרונים, בלי זמן עמידה): טבלה של מינימלית / ממוצעת / מקסימלית / אחרת, שורה אחת פעילה (radio).
  * לכל שורה הגעה לפי המהירות שלה; הפעילה קובעת את התוצאה, את תוויות המפה ואת ההעתקה.
  */
-function SpeedTable({ time, onSpeed, total }) {
+function SpeedTable({ time, onSpeed }) {
   const st = time.speedStats;
   const [other, setOther] = useState('');
   const field = useRef(null);
@@ -396,7 +394,6 @@ function SpeedTable({ time, onSpeed, total }) {
     time.setSpeedMode(id);
     if (id === 'other') { field.current?.focus(); const n = rows[3][2]; if (n) onSpeed(n); else if (time.phase === 'setup') onSpeed(null); } else onSpeed(st[id]);
   };
-  const arrival = (k) => (total != null && k ? formatStopTime(time.departMs + travelHours(total, k) * 36e5, time.departMs, time.tz) : '—');
   const move = (e, i) => {
     if (e.target !== e.currentTarget) return;
     const d = e.key === 'ArrowDown' || e.key === 'ArrowLeft' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowRight' ? -1 : 0;
@@ -405,10 +402,10 @@ function SpeedTable({ time, onSpeed, total }) {
   };
   return (
     <div className="tm-speeds">
-      <div className={`tm-sprow head${time.phase !== 'result' ? ' two' : ''}`} aria-hidden="true"><span /><span>מהירות (קשר)</span>{time.phase === 'result' && <span>הגעה ({zoneLabel(time.tz)})</span>}<span /></div>
+      <div className={`tm-sprow head`} aria-hidden="true"><span /><span>מהירות (קשר)</span><span /></div>
       <div role="radiogroup" aria-label="מהירות לחישוב">
         {rows.map(([id, label, k], i) => (
-          <div key={id} role="radio" aria-checked={mode === id} tabIndex={mode === id ? 0 : -1} className={`tm-sprow${mode === id ? ' on' : ''}${time.phase !== 'result' ? ' two' : ''}`}
+          <div key={id} role="radio" aria-checked={mode === id} tabIndex={mode === id ? 0 : -1} className={`tm-sprow${mode === id ? ' on' : ''}`}
             onClick={(e) => { if (e.target.tagName !== 'INPUT') pick(id); }} onKeyDown={(e) => move(e, i)}>
             <span>{label}</span>
             {id === 'other'
@@ -416,7 +413,6 @@ function SpeedTable({ time, onSpeed, total }) {
                   onFocus={() => { if (mode !== 'other') { time.setSpeedMode('other'); if (rows[3][2]) onSpeed(rows[3][2]); else if (time.phase === 'setup') onSpeed(null); } }}
                   onChange={(e) => { setOther(e.target.value); const n = Number(e.target.value); if (Number.isFinite(n) && n > 0 && n <= 60) onSpeed(n); else if (time.phase === 'setup') onSpeed(null); }} />
               : <Num>{k}</Num>}
-            {time.phase === 'result' && <Num>{arrival(k)}</Num>}
             <span className="tm-dot" aria-hidden="true" />
           </div>
         ))}
@@ -430,7 +426,7 @@ function SpeedTable({ time, onSpeed, total }) {
 function PrimaryAction({ time }) {
   const tipId = useId();
   const reason = 'הזן מהירות כדי להתחיל';
-  if (time.phase === 'draw') return <Button size="sm" onClick={time.onCancelDraw}>ביטול שרטוט</Button>;
+  if (time.phase === 'draw') return <p className="mt-note tm-keys">לחיצה כפולה = יעד · Backspace = מחיקת נקודה · Esc = חזרה להגדרה</p>;
   if (time.phase === 'result') return <Button className="tm-primary" onClick={time.onNewRoute}>מסלול חדש</Button>;
   if (time.speedValid) return <Button variant="primary" className="tm-primary" onClick={time.onStart}>שרטט במפה</Button>;
   return (
@@ -442,16 +438,20 @@ function PrimaryAction({ time }) {
 }
 
 /** קלט חישוב זמנים (שלבים 13, 13ב, 13ד, 13ו): מוצא ויעד, יציאה, מהירות (או טבלת מהירויות לכלי), וכפתור ראשי לפי המצב */
-function TimeSetup({ time, knots, onSpeed, total }) {
+function TimeSetup({ time, knots, onSpeed, answer }) {
   const setup = time.phase === 'setup';
   const ro = !setup;
   const ph = setup ? 'חפש כלי או נמל' : 'חפש כלי או נמל, או לחץ במפה';
-  const origin = <PlaceField label="מוצא" optional={setup} readOnly={ro} onClear={time.onClearOrigin} placeholder={setup ? ph : 'לחיצה על המפה למוצא'} name={time.originName} vessels={time.vessels} onPick={time.onPickOrigin} />;
+  const isVessel = !!time.speedStats;
+  const origin = <PlaceField label="מוצא" optional={setup && !isVessel} readOnly={ro} onClear={time.onClearOrigin} placeholder={setup ? ph : 'לחיצה על המפה למוצא'} name={time.originName} vessels={time.vessels} onPick={time.onPickOrigin} />;
   const dest = <PlaceField label="יעד" optional={setup} readOnly={ro} onClear={time.onClearDest} placeholder={setup ? ph : 'לחיצה כפולה ליעד'} name={time.destName} vessels={time.vessels} onPick={time.onPickDest} />;
-  const dep = <DepartSpeed time={time} knots={knots} onSpeed={onSpeed} hideSpeed={!!time.speedStats} autoFocusSpeed={setup && !time.speedStats} />;
+  // שלד אחד בכל המצבים: אזור ראשי (מהירות ויציאה), אזור משני (מוצא ויעד), ואז הכפתור או התשובה
   return (
     <>
-      {setup && !time.speedStats ? <>{dep}{origin}{dest}</> : <>{origin}{time.speedStats && <SpeedTable key={time.vesselId} time={time} onSpeed={onSpeed} total={total} />}{dep}{dest}</>}
+      {isVessel && <SpeedTable key={time.vesselId} time={time} onSpeed={onSpeed} />}
+      <DepartSpeed time={time} knots={knots} onSpeed={onSpeed} hideSpeed={isVessel} autoFocusSpeed={setup && !isVessel} />
+      <div className="tm-places">{origin}{dest}</div>
+      {time.phase === 'result' && answer}
       <PrimaryAction time={time} />
     </>
   );

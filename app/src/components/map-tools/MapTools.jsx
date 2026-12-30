@@ -212,8 +212,6 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
     setDraft(su ? { kind: 'time', points: [su.ll], course: su.course, vesselId: su.vesselId, fallback: su.fallback, originName: su.originName } : null);
     setTdraw(true);
   };
-  /** ביטול שרטוט: חוזרים להגדרה (המוצא שנבחר נשאר) */
-  const cancelDraw = () => { setDraft(null); setCursor(null); setTdraw(false); };
   // הגדרה: מוצא ויעד שנבחרו בחיפוש, ומהירות תקינה: עוברים ישר לתוצאה (מסלול ישר)
   useEffect(() => {
     if (tphase !== 'setup' || !tsetup || !pend || !(timeSpeed >= 1 && timeSpeed <= 60)) return;
@@ -370,6 +368,8 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
     const onKey = (e) => {
       const { tool: t, draft: d } = st.current;
       if (!t) return;
+      // חישוב זמנים: Backspace בשרטוט בלי נקודות חוזר להגדרה
+      if (t.id === 'time' && !d && st.current.tphase === 'draw' && e.key === 'Backspace' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName)) { e.preventDefault(); setTdraw(false); return; }
       const tag = e.target?.tagName ?? '';
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
         // שדה בפאנל הכלי: Esc משחרר את הפוקוס (ולא סוגר את המגירה); שאר השדות (חיפוש) מטפלים בעצמם
@@ -524,7 +524,7 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
   const tcur = tphase === 'setup' ? tsetup : tphase === 'draw' ? draft : live;
   const timeProps = {
     points: live?.points ?? [], vesselId: tcur?.vesselId, speedStats: vessels.find((v) => v.id === tcur?.vesselId)?.speedStats, speedMode, setSpeedMode,
-    phase: tphase, readMode: timeRead, speedValid: timeSpeed >= 1 && timeSpeed <= 60, onStart: startDraw, onCancelDraw: cancelDraw, onNewRoute: newRoute, vessels, onPickOrigin: setOrigin, onPickDest: setDest,
+    phase: tphase, readMode: timeRead, speedValid: timeSpeed >= 1 && timeSpeed <= 60, onStart: startDraw,  onNewRoute: newRoute, vessels, onPickOrigin: setOrigin, onPickDest: setDest,
     originName: tcur?.originName ?? '',
     destName: tphase === 'result' ? live?.destName ?? '' : tphase === 'draw' ? '' : pend?.name ?? '', // בשרטוט היעד ריק: מוצג רק אחרי הסיום
     onClearOrigin: () => setTsetup(null), onClearDest: () => setPend(null),

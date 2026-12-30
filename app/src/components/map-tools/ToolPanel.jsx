@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Check, ChevronDown, Copy, Eye, EyeOff, Info, Search, Trash2, X } from 'lucide-react';
+import { CalendarClock, Check, ChevronDown, Copy, Eye, EyeOff, Info, Search, Trash2, X } from 'lucide-react';
 import Combobox from '../../ui/Combobox';
 import Popover from '../../ui/Popover';
 import { searchPorts } from '../../data/ports';
@@ -195,7 +195,7 @@ export function GeneralPanel({ tool, time, onSpeed, onHover, live, m, unit, setU
       footer={tool === 'time'
         ? <Actions copy={copy} hideClear />
         : <Actions copy={copy} clearDisabled={!live} onClear={onClearCurrent} />}>
-      {tool === 'time' && <TimeSetup time={time} knots={time.knots} onSpeed={onSpeed} answer={time.readMode && m && m.points >= 2 ? <><TimeAnswer valid={time.speedValid} eta={formatEta(time.departMs + m.hours * 36e5, time.tz)} hours={m.hours} distance={fd(m.total, unit)} />{!time.speedStats && <CompareTable total={m.total} departMs={time.departMs} tz={time.tz} />}</> : null} />}
+      {tool === 'time' && <TimeSetup time={time} knots={time.knots} onSpeed={onSpeed} answer={time.readMode && m && m.points >= 2 ? <><TimeAnswer valid={time.speedValid} eta={formatEta(time.departMs + m.hours * 36e5, time.tz)} hours={m.hours} distance={fd(m.total, unit)} />{!time.speedStats && time.speedValid && <CompareTable total={m.total} departMs={time.departMs} tz={time.tz} />}</> : null} />}
       {circleTool && (
         <>
           <label className="mt-radius">
@@ -314,10 +314,10 @@ export function ProximityPanel({ meta, targets, colors, all, radii, anyOn, unit,
 function TimeAnswer({ eta, hours, distance, valid }) {
   return (
     <div className="mt-answer">
-      <div className={`mt-answer-eta${valid ? '' : ' none'}`}>
-        {valid ? <Num>{eta}</Num> : 'הזן מהירות לחישוב זמן הגעה'}
+      <div className="mt-answer-eta">
+        {valid ? <Num>{eta}</Num> : <Ltr><span className="num">{distance.value}</span> <span className="mt-readout-unit">{distance.unit}</span></Ltr>}
       </div>
-      <div className="mt-answer-sub">{valid && <>{formatDuration(hours)} · </>}<Ltr><span className="num">{distance.value}</span> <span className="mt-readout-unit">{distance.unit}</span></Ltr></div>
+      <div className="mt-answer-sub">{valid ? <>{formatDuration(hours)} · <Ltr><span className="num">{distance.value}</span> <span className="mt-readout-unit">{distance.unit}</span></Ltr></> : 'הזן מהירות לחישוב זמן הגעה'}</div>
     </div>
   );
 }
@@ -362,16 +362,22 @@ function DepartSpeed({ time, knots, onSpeed, hideSpeed, autoFocusSpeed }) {
         )}
         <div className="mt-readout">
           <span className="mt-readout-label" id="tm-dep-l">יציאה</span>
-          <Popover open={open} onClose={close} className="tm-pop" panelProps={{ role: 'dialog', 'aria-label': 'יציאה' }}
-            anchor={(
-              <button type="button" className="ui-input sm tm-depart" aria-labelledby="tm-dep-l" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-                {time.departMode === 'now' ? 'עכשיו' : <Num>{formatEtaShort(time.departMs, time.tz)}</Num>}
-              </button>
-            )}>
-            <input type="datetime-local" className="ui-input sm mt-field" dir="ltr" aria-label="תאריך ושעת יציאה" value={txt ?? toInputValue(time.departMs, time.tz)}
-              onChange={(e) => { setTxt(e.target.value); const ms = fromInputValue(e.target.value, time.tz); if (Number.isFinite(ms)) time.setDepart('custom', ms); }} onBlur={() => setTxt(null)} />
-            <Button size="sm" disabled={time.departMode === 'now'} onClick={() => { setTxt(null); time.setDepart('now'); }}>עכשיו</Button>
-          </Popover>
+          <div className={`search tm-dep${hideSpeed ? '' : ' tall'}`}>
+            <Popover open={open} onClose={close} className="tm-pop" panelProps={{ role: 'dialog', 'aria-label': 'יציאה' }}
+              anchor={(
+                <button type="button" className="tm-depart" aria-labelledby="tm-dep-l" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+                  <CalendarClock size={16} aria-hidden="true" />
+                  {time.departMode === 'now'
+                    ? <span>עכשיו <span className="tm-dep-sub">· <Num>{formatEtaShort(time.departMs, time.tz).slice(-5)}</Num></span></span>
+                    : <Num>{formatEtaShort(time.departMs, time.tz)}</Num>}
+                </button>
+              )}>
+              <input type="datetime-local" className="ui-input sm mt-field" dir="ltr" aria-label="תאריך ושעת יציאה" value={txt ?? toInputValue(time.departMs, time.tz)}
+                onChange={(e) => { setTxt(e.target.value); const ms = fromInputValue(e.target.value, time.tz); if (Number.isFinite(ms)) time.setDepart('custom', ms); }} onBlur={() => setTxt(null)} />
+              <Button size="sm" disabled={time.departMode === 'now'} onClick={() => { setTxt(null); time.setDepart('now'); }}>עכשיו</Button>
+            </Popover>
+            {time.departMode !== 'now' && <Button variant="icon" size="sm" aria-label="החזר ל&quot;עכשיו&quot;" onClick={() => { setTxt(null); time.setDepart('now'); }}><X size={16} aria-hidden="true" /></Button>}
+          </div>
         </div>
       </div>
       {time.fallback && !hideSpeed && <span className="mt-note">* מהירות הכלי מתחת ל-1 קשר, ולכן חושב ב-10 קשר.</span>}
@@ -434,7 +440,7 @@ function TimeSetup({ time, knots, onSpeed, answer }) {
   const ph = 'חפש כלי או נמל, או לחץ במפה';
   const isVessel = !!time.speedStats;
   const origin = <PlaceField label="מוצא" onClear={time.onClearOrigin} placeholder={ph} name={time.originName} vessels={time.vessels} onPick={time.onPickOrigin} />;
-  const dest = <PlaceField label="יעד" onClear={time.onClearDest} placeholder={ph} name={time.destName} vessels={time.vessels} onPick={time.onPickDest} />;
+  const dest = <PlaceField label="יעד" onClear={time.onClearDest} placeholder="חפש כלי או נמל, או לחיצה כפולה במפה" name={time.destName} vessels={time.vessels} onPick={time.onPickDest} />;
   // שלד אחד בכל המצבים: אזור ראשי (מהירות ויציאה), אזור משני (מוצא ויעד), ואז הכפתור או התשובה
   return (
     <>

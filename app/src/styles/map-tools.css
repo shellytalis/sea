@@ -149,18 +149,25 @@
 .mt-answer { display: grid; gap: var(--space-1); }
 .mt-answer-eta { display: flex; align-items: baseline; gap: var(--space-2); flex-wrap: wrap; }
 .mt-answer-eta .num { font-size: var(--fs-xl); line-height: var(--lh-xl); font-weight: 600; color: var(--text-primary); }
-.mt-answer-eta.none { font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text-secondary); }
 .mt-answer-sub { font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text-secondary); }
 .mt-answer-note { margin: 0; font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-tertiary); }
 .tm-row.one { grid-template-columns: 1fr; }
+.tm-row .mt-readout-label { white-space: nowrap; }
 .tm-speed .mt-field { height: var(--control-h); font-size: var(--fs-lg); font-weight: 600; }
-.tm-row:not(.one) { grid-template-columns: 1.4fr 1fr; }
+.tm-row:not(.one) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
 .tm-places { display: grid; gap: var(--space-2); font-size: var(--fs-sm); }
 .tm-keys { margin: 0; }
 .tm-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
 .tm-row .mt-field { width: 100%; min-width: 0; }
-.tm-depart { display: flex; align-items: center; width: 100%; text-align: start; cursor: pointer; }
-.tm-depart[aria-expanded='true'] { border-color: var(--accent); }
+.tm-dep { gap: var(--space-1); padding-inline: var(--space-2); }
+.tm-dep.tall { height: var(--control-h); }
+.tm-dep .ui-pop-wrap { min-width: 0; }
+.search.tm-dep .ui-pop { inset-inline: auto; inset-inline-end: calc(-1 * var(--space-3)); top: calc(100% + var(--space-2)); }
+.tm-depart { display: flex; align-items: center; gap: var(--space-2); width: 100%; padding: 0; background: none; border: 0; color: var(--text-primary); font: inherit; text-align: start; cursor: pointer; white-space: nowrap; }
+.tm-depart svg { flex: none; color: var(--text-tertiary); }
+.tm-dep:has([aria-expanded='true']) { border-color: var(--accent); }
+.tm-dep-sub { color: var(--text-tertiary); }
+.tm-dep .ui-btn { flex: none; }
 .mt-port-search input:not(:placeholder-shown) { unicode-bidi: plaintext; }
 .map-chip.multi { white-space: pre; text-align: center; }
 /* עצירת מסלול: עיגול ממוספר במקום ריבוע הידית */
@@ -182,5 +189,5 @@
 .tm-dot { width: var(--space-4); height: var(--space-4); border-radius: 50%; background: var(--surface); border: 2px solid var(--border-strong); }
 .tm-sprow.on .tm-dot { background: var(--accent); border-color: var(--accent); box-shadow: inset 0 0 0 3px var(--surface-raised); }
 .mt-port-search .ui-btn { flex: none; }
-.tm-sphead { display: flex; align-items: center; justify-content: flex-start; gap: var(--space-1); }
+.tm-sphead { white-space: nowrap; display: flex; align-items: center; justify-content: flex-start; gap: var(--space-1); }
 .tm-info { display: inline-flex; color: var(--text-secondary); }

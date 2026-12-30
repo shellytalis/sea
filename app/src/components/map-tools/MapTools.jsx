@@ -511,12 +511,21 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
 
   // שדות ונתוני מוצא/יעד לפי מצב: הגדרה (בחירה בחיפוש), שרטוט (הנקודה הראשונה והאחרונה), תוצאה (המסלול)
   const tcur = tphase === 'draw' ? draft : live;
+  // × בשדות מוצא/יעד, בכל המצבים: בתוצאה הקצה שנוקה מוחזר לשרטוט (הקצה השני נשמר), בשרטוט מנקים את הנקודה/היעד שנבחר
+  const clearOrigin = () => {
+    if (tphase === 'result' && live) { const last = live.points[live.points.length - 1]; setItems((l) => l.filter((x) => x.kind !== 'time')); setSelId(null); setPend({ ll: last, name: live.destName ?? coordsName(last) }); return; }
+    setDraft(null); setCursor(null);
+  };
+  const clearDest = () => {
+    if (tphase === 'result' && live) { setItems((l) => l.filter((x) => x.kind !== 'time')); setSelId(null); setDraft({ kind: 'time', points: [live.points[0]], course: live.course, vesselId: live.vesselId, fallback: live.fallback, originName: live.originName }); return; }
+    setPend(null);
+  };
   const timeProps = {
     points: live?.points ?? [], vesselId: tcur?.vesselId, speedStats: vessels.find((v) => v.id === tcur?.vesselId)?.speedStats, speedMode, setSpeedMode,
     phase: tphase, readMode: timeRead, speedValid: timeSpeed >= 1 && timeSpeed <= 60, onNewRoute: newRoute, vessels, onPickOrigin: setOrigin, onPickDest: setDest,
     originName: tcur?.originName ?? '',
     destName: tphase === 'result' ? live?.destName ?? '' : pend?.name ?? '', // בשרטוט היעד ריק עד שנבחר בחיפוש (או נסגר בלחיצה כפולה)
-    onClearOrigin: tphase === 'draw' ? () => { setDraft(null); setCursor(null); } : undefined, onClearDest: tphase === 'draw' ? () => setPend(null) : undefined,
+    onClearOrigin: clearOrigin, onClearDest: clearDest,
     fallback: !!tcur?.fallback, knots: timeSpeed,
     departMode: depart.mode, departMs, setDepart: (mode, ms) => setDepartState({ mode, ms: mode === 'custom' ? (ms ?? Date.now()) : null }), tz,
   };

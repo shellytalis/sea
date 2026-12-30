@@ -8,6 +8,7 @@ import Button from '../../ui/Button';
 import ConfirmDialog from '../../ui/ConfirmDialog';
 import { Ltr, Mono, Num } from '../../ui/Ltr';
 import VesselTag from '../../ui/VesselTag';
+import { Tooltip } from '../../ui/Badges';
 import { COMPARE_KNOTS, KIND_LABEL, inRange, metrics } from '../../map/scene';
 import { LISTS } from '../../data/vessels';
 import { UNITS, formatArea, formatBearing, formatDistance, formatDuration, formatEta, formatEtaShort, formatStopTime, fromInputValue, fromUnit, toInputValue, toUnit, travelHours, zoneLabel } from '../../map/units';
@@ -323,7 +324,7 @@ function TimeAnswer({ eta, tz, hours, distance }) {
 }
 
 /** שדה חיפוש אחד למוצא ויעד: כלים ונמלים בקבוצות. מציג את הבחירה (נבחרת בהתמקדות), והקלדה מחליפה אותה */
-function PlaceField({ label, name, vessels, onPick }) {
+function PlaceField({ label, optional, placeholder, name, vessels, onPick }) {
   const [q, setQ] = useState(null);
   const s = (q ?? '').trim().toLowerCase();
   const vs = s ? vessels.filter((v) => v.name.toLowerCase().includes(s) || v.imo.includes(s) || v.mmsi.includes(s)).slice(0, 6) : [];
@@ -335,10 +336,10 @@ function PlaceField({ label, name, vessels, onPick }) {
   const choose = (it) => { setQ(null); onPick(it.raw); };
   return (
     <div className="mt-readout">
-      <span className="mt-readout-label">{label}</span>
+      <span className="mt-readout-label">{label}{optional && <> <span className="tm-opt">(רשות)</span></>}</span>
       <div className="search mt-port-search" onFocusCapture={(e) => e.target.select?.()} onBlurCapture={() => setQ(null)}>
         <Search size={16} aria-hidden="true" />
-        <Combobox value={q ?? name} onChange={setQ} ariaLabel={label} placeholder="חפש כלי או נמל, או לחץ במפה" inputDir="auto" inputClassName="" emptyText="לא נמצאו כלים או נמלים" groups={groups}
+        <Combobox value={q ?? name} onChange={setQ} ariaLabel={label} placeholder={placeholder} inputDir="auto" inputClassName="" emptyText="לא נמצאו כלים או נמלים" groups={groups}
         onSelect={choose} onEnter={() => { const f = groups[0].items[0] ?? groups[1].items[0]; if (f) choose(f); }} />
       </div>
     </div>
@@ -369,7 +370,7 @@ function DepartSpeed({ time, knots, onSpeed, hideSpeed }) {
         {!hideSpeed && (
           <label className="mt-readout">
             <span className="mt-readout-label">מהירות (קשר)</span>
-            <KnotField value={knots} label="מהירות בקשרים" onValue={onSpeed} />
+            <KnotField value={knots} label="מהירות בקשרים" placeholder="קשר" allowEmpty={time.phase === 'setup'} onValue={onSpeed} />
           </label>
         )}
       </div>
@@ -390,7 +391,7 @@ function SpeedTable({ time, onSpeed, total }) {
   const mode = time.speedMode;
   const pick = (id) => {
     time.setSpeedMode(id);
-    if (id === 'other') { field.current?.focus(); const n = rows[3][2]; if (n) onSpeed(n); } else onSpeed(st[id]);
+    if (id === 'other') { field.current?.focus(); const n = rows[3][2]; if (n) onSpeed(n); else if (time.phase === 'setup') onSpeed(null); } else onSpeed(st[id]);
   };
   const arrival = (k) => (total != null && k ? formatStopTime(time.departMs + travelHours(total, k) * 36e5, time.departMs, time.tz) : '—');
   const move = (e, i) => {
@@ -401,18 +402,18 @@ function SpeedTable({ time, onSpeed, total }) {
   };
   return (
     <div className="tm-speeds">
-      <div className="tm-sprow head" aria-hidden="true"><span /><span>מהירות (קשר)</span><span>הגעה ({zoneLabel(time.tz)})</span></div>
+      <div className={`tm-sprow head${time.phase === 'draw' ? ' two' : ''}`} aria-hidden="true"><span /><span>מהירות (קשר)</span>{time.phase !== 'draw' && <span>הגעה ({zoneLabel(time.tz)})</span>}</div>
       <div role="radiogroup" aria-label="מהירות לחישוב">
         {rows.map(([id, label, k], i) => (
-          <div key={id} role="radio" aria-checked={mode === id} tabIndex={mode === id ? 0 : -1} className={`tm-sprow${mode === id ? ' on' : ''}`}
+          <div key={id} role="radio" aria-checked={mode === id} tabIndex={mode === id ? 0 : -1} className={`tm-sprow${mode === id ? ' on' : ''}${time.phase === 'draw' ? ' two' : ''}`}
             onClick={(e) => { if (e.target.tagName !== 'INPUT') pick(id); }} onKeyDown={(e) => move(e, i)}>
             <span>{label}</span>
             {id === 'other'
               ? <input ref={field} className="ui-input sm mt-field" type="text" inputMode="decimal" dir="ltr" aria-label="מהירות אחרת בקשרים" value={other}
-                  onFocus={() => { if (mode !== 'other') { time.setSpeedMode('other'); if (rows[3][2]) onSpeed(rows[3][2]); } }}
-                  onChange={(e) => { setOther(e.target.value); const n = Number(e.target.value); if (Number.isFinite(n) && n > 0 && n <= 60) onSpeed(n); }} />
+                  onFocus={() => { if (mode !== 'other') { time.setSpeedMode('other'); if (rows[3][2]) onSpeed(rows[3][2]); else if (time.phase === 'setup') onSpeed(null); } }}
+                  onChange={(e) => { setOther(e.target.value); const n = Number(e.target.value); if (Number.isFinite(n) && n > 0 && n <= 60) onSpeed(n); else if (time.phase === 'setup') onSpeed(null); }} />
               : <Num>{k}</Num>}
-            <Num>{arrival(k)}</Num>
+            {time.phase !== 'draw' && <Num>{arrival(k)}</Num>}
           </div>
         ))}
       </div>
@@ -421,25 +422,38 @@ function SpeedTable({ time, onSpeed, total }) {
   );
 }
 
+/** הכפתור הראשי לפי מצב: "שרטט במפה" (מושבת עד שיש מהירות תקינה, עם טולטיפ), "ביטול שרטוט" בזמן שרטוט, ו"מסלול חדש" בתוצאה */
+function PrimaryAction({ time }) {
+  const tipId = useId();
+  const reason = 'הזן מהירות כדי להתחיל';
+  if (time.phase === 'draw') return <Button size="sm" onClick={time.onCancelDraw}>ביטול שרטוט</Button>;
+  if (time.phase === 'result') return <Button variant="primary" className="tm-primary" onClick={time.onNewRoute}>מסלול חדש</Button>;
+  if (time.speedValid) return <Button variant="primary" className="tm-primary" onClick={time.onStart}>שרטט במפה</Button>;
+  return (
+    <Tooltip text={reason} focusable delay={250}>
+      <Button variant="primary" className="tm-primary" disabled aria-describedby={tipId}>שרטט במפה</Button>
+      <span id={tipId} hidden>{reason}</span>
+    </Tooltip>
+  );
+}
+
 /** קלט חישוב זמנים (שלבים 13, 13ב, 13ד, 13ו): מוצא ויעד, יציאה, מהירות (או טבלת מהירויות לכלי), וכפתור ראשי לפי המצב */
 function TimeSetup({ time, knots, onSpeed, total }) {
   return (
     <>
-      <PlaceField label="מוצא" name={time.originName} vessels={time.vessels} onPick={time.onPickOrigin} />
-      <PlaceField label="יעד" name={time.destName} vessels={time.vessels} onPick={time.onPickDest} />
+      <PlaceField label="מוצא" optional={time.phase === 'setup'} placeholder={time.phase === 'setup' ? 'חפש כלי או נמל' : 'חפש כלי או נמל, או לחץ במפה'} name={time.originName} vessels={time.vessels} onPick={time.onPickOrigin} />
+      <PlaceField label="יעד" optional={time.phase === 'setup'} placeholder={time.phase === 'setup' ? 'חפש כלי או נמל' : 'חפש כלי או נמל, או לחץ במפה'} name={time.destName} vessels={time.vessels} onPick={time.onPickDest} />
       <DepartSpeed time={time} knots={knots} onSpeed={onSpeed} hideSpeed={!!time.speedStats} />
       {time.speedStats && <SpeedTable key={time.vesselId} time={time} onSpeed={onSpeed} total={total} />}
-      <Button variant="primary" className="tm-primary" disabled={time.phase === 'draw' && !time.canFinish} onClick={time.phase === 'setup' ? time.onStart : time.phase === 'draw' ? time.onFinish : time.onNewRoute}>
-        {time.phase === 'setup' ? 'התחל שרטוט' : time.phase === 'draw' ? 'סיום' : 'מסלול חדש'}
-      </Button>
+      <PrimaryAction time={time} />
     </>
   );
 }
 
 /** שדה מהירות בקשרים (מספר חיובי); allowEmpty: ריק = ביטול הערך */
 function KnotField({ value, onValue, label, placeholder, allowEmpty }) {
-  const [text, setText] = useState(String(value));
-  useEffect(() => setText(String(value)), [value]);
+  const [text, setText] = useState(value == null ? '' : String(value));
+  useEffect(() => setText(value == null ? '' : String(value)), [value]);
   return (
     <input className="ui-input sm mt-field" type="text" inputMode="decimal" dir="ltr" aria-label={label} value={text} placeholder={placeholder}
       onChange={(e) => {

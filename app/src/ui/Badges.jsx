@@ -41,7 +41,7 @@ export function Tooltip({ text, children, focusable, side, delay = 0 }) {
   return (
     <span className="ui-tip" tabIndex={focusable ? 0 : undefined} aria-describedby={on ? id : undefined}
       onMouseEnter={show} onMouseLeave={hide}
-      onFocus={() => setOn(true)} onBlur={hide}
+      onFocus={show} onBlur={hide}
       onKeyDown={(e) => { if (e.key === 'Escape') setOn(false); }}>
       {children}
       {on && <span role="tooltip" id={id} className={`ui-tooltip${side ? ' side' : ''}`}>{text}</span>}

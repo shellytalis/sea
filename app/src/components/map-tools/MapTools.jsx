@@ -34,9 +34,9 @@ let seq = 0;
 const uid = () => `m${++seq}`;
 
 /** נוסח הנחיה: [ארוך, קצר]; הקצר מוצג כשרוחב המפה קטן (container query) */
-function hintFor(tool, draft, items, tphase) {
+function hintFor(tool, draft, items, tphase, preset) {
   if (!tool || tool.family !== 'general' || !DRAW.includes(tool.id)) return null;
-  if (tool.id === 'time') return tphase === 'result' ? ['גרור את הקו להוספת ביניים', 'גרור את הקו'] : tphase === 'draw' ? ['לחץ להוספת נקודות · לחיצה כפולה לסיום', 'לחץ: נקודה · לחיצה כפולה: סיום'] : ['קבע פרמטרים ולחץ על התחל שרטוט', 'קבע פרמטרים · התחל שרטוט'];
+  if (tool.id === 'time') return tphase === 'result' ? ['גרור את הקו להוספת ביניים', 'גרור את הקו'] : tphase === 'draw' ? (!draft ? ['לחיצה ראשונה: מוצא · לחיצה כפולה: יעד', 'ראשונה: מוצא · כפולה: יעד'] : draft.points.length === 1 && preset ? ['לחיצה ראשונה: הנקודה הבאה · לחיצה כפולה: יעד', 'ראשונה: נקודה · כפולה: יעד'] : ['לחיצה: נקודה · לחיצה כפולה: יעד', 'לחיצה: נקודה · כפולה: יעד']) : ['קבע פרמטרים ולחץ על התחל שרטוט', 'קבע פרמטרים · התחל שרטוט'];
   if (tool.id === 'terrain') {
     return null; // שלב 5ה: ההנחיה בפאנל (AreaPanel), לא בשורה צפה על המפה
   }
@@ -65,7 +65,7 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
   const [draft0, setDraft] = useState(null);
   const [cursor, setCursor] = useState(null);
   const [selId, setSelId] = useState(null);
-  const [timeSpeed, setTimeSpeed] = useState(DEFAULT_KNOTS);
+  const [timeSpeed, setTimeSpeed] = useState(null); // חישוב זמנים: ריק בהתחלה (נדרשת מהירות תקינה, 1 עד 60, כדי לשרטט)
   // חישוב זמנים (שלב 13): סוג המוצא, שעת היציאה ואזור הזמן. שם המוצא/היעד והערת מהירות נשמרים על הטיוטה/המדידה עצמה
   const [depart, setDepartState] = useState({ mode: 'now', ms: null });
   const tz = getTimeZone();
@@ -184,18 +184,17 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
   /** מוצא בחיפוש: בהגדרה נשמר (ואם כבר נבחר יעד, עוברים ישר לתוצאה); בשרטוט מחליף את הנקודה הראשונה; בתוצאה מחליף את המוצא */
   const setOrigin = (x) => {
     const { ll, spd, vessel, extra } = packOrigin(x);
-    const { draft: d, items: list, selId: sid, pend: pd, tphase: ph } = st.current;
+    const { draft: d, items: list, selId: sid, tphase: ph } = st.current;
     const sel = list.find((i) => i.id === sid && i.kind === 'time');
     setTsetup({ ll, ...extra });
     if (ph === 'result' && sel) { setItems((l) => l.map((i) => (i.id === sel.id ? { ...i, ...extra, ...(vessel ? { speed: spd } : {}), points: [ll, ...i.points.slice(1)] } : i))); fit([ll]); return; }
     if (ph === 'draw') { setDraft(d?.kind === 'time' ? { ...d, ...extra, points: [ll, ...d.points.slice(1)] } : { kind: 'time', points: [ll], ...extra }); fit([ll]); return; }
-    if (pd) { setPend(null); setTdraw(false); commit({ kind: 'time', points: [ll, pd.ll], speed: spd, ...extra, destName: pd.name }); fit([ll, pd.ll]); return; }
     fit([ll]);
   };
   /** יעד בחיפוש: בהגדרה, עם מוצא, מושלם ישר לתוצאה (מסלול ישר); בשרטוט הוא הנקודה האחרונה והשרטוט מסתיים; בתוצאה מחליף את היעד */
   const setDest = (x) => {
     const { ll, name } = placeOf(x);
-    const { draft: d, items: list, selId: sid, tsetup: su, tphase: ph } = st.current;
+    const { draft: d, items: list, selId: sid, tphase: ph } = st.current;
     const sel = list.find((i) => i.id === sid && i.kind === 'time');
     if (ph === 'result' && sel) {
       setItems((l) => l.map((i) => (i.id === sel.id ? { ...i, points: [...i.points.slice(0, -1), ll], destName: name } : i)));
@@ -203,24 +202,30 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
     } else if (ph === 'draw' && d?.kind === 'time') {
       commit({ kind: 'time', points: [...d.points, ll], speed: st.current.timeSpeed, course: d.course, vesselId: d.vesselId, fallback: d.fallback, originName: d.originName, destName: name });
       fit([...d.points, ll]);
-    } else if (ph === 'setup' && su) {
-      setPend(null);
-      commit({ kind: 'time', points: [su.ll, ll], speed: st.current.timeSpeed, course: su.course, vesselId: su.vesselId, fallback: su.fallback, originName: su.originName, destName: name });
-      fit([su.ll, ll]);
-    } else setPend({ ll, name });
+    } else setPend({ ll, name }); // בהגדרה: נשמר, והמסלול מושלם כשיש גם מוצא ומהירות תקינה
   };
-  /** "התחל שרטוט": עוברים לשרטוט; מוצא שכבר נבחר הוא הנקודה הראשונה */
+  /** "שרטט במפה": עוברים לשרטוט; מוצא שכבר נבחר הוא הנקודה הראשונה */
   const startDraw = () => {
+    if (!(st.current.timeSpeed >= 1 && st.current.timeSpeed <= 60)) return;
     const su = st.current.tsetup;
     setPend(null); setCursor(null); setSelId(null);
     setDraft(su ? { kind: 'time', points: [su.ll], course: su.course, vesselId: su.vesselId, fallback: su.fallback, originName: su.originName } : null);
     setTdraw(true);
   };
+  /** ביטול שרטוט: חוזרים להגדרה (המוצא שנבחר נשאר) */
+  const cancelDraw = () => { setDraft(null); setCursor(null); setTdraw(false); };
+  // הגדרה: מוצא ויעד שנבחרו בחיפוש, ומהירות תקינה: עוברים ישר לתוצאה (מסלול ישר)
+  useEffect(() => {
+    if (tphase !== 'setup' || !tsetup || !pend || !(timeSpeed >= 1 && timeSpeed <= 60)) return;
+    setPend(null);
+    commit({ kind: 'time', points: [tsetup.ll, pend.ll], speed: timeSpeed, course: tsetup.course, vesselId: tsetup.vesselId, fallback: tsetup.fallback, originName: tsetup.originName, destName: pend.name });
+    fit([tsetup.ll, pend.ll]);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
   /** "מסלול חדש": חוזר להגדרה, עם שדות ריקים, או עם הכלי כמוצא אם הכלי נפתח מהקיצור */
   const newRoute = () => {
     setItems((l) => l.filter((x) => x.kind !== 'time')); setCursor(null); setSelId(null); setPend(null); setDraft(null); setTdraw(false);
     const v = shortcutVessel;
-    if (!v) { setTsetup(null); return; }
+    if (!v) { setTsetup(null); setTimeSpeed(null); return; }
     const o = packOrigin({ kind: 'vessel', v });
     setTsetup({ ll: o.ll, ...o.extra });
   };
@@ -237,7 +242,7 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
 
   // חישוב זמנים חי (שלב 13ב): בלי מדידות שמורות. יציאה מהכלי מנקה אותו מהמפה
   useEffect(() => {
-    if (!timeIsOpen) { setPend(null); setShortcutVessel(null); setTsetup(null); setTdraw(false); setItems((l) => (l.some((x) => x.kind === 'time') ? l.filter((x) => x.kind !== 'time') : l)); }
+    if (!timeIsOpen) { setPend(null); setShortcutVessel(null); setTsetup(null); setTdraw(false); setTimeSpeed(null); setItems((l) => (l.some((x) => x.kind === 'time') ? l.filter((x) => x.kind !== 'time') : l)); }
   }, [timeIsOpen]);
 
   // סט ריק: אין כלי שיט, ולכן גם פאנל כלי שיט נסגר
@@ -511,7 +516,7 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
   // ===== פאנל =====
   const patchSel = (fn) => setItems((l) => l.map((x) => (x.id === selId ? fn(x) : x)));
   const closeTool = () => { setPend(null); setHoverLL(null); setTool(null); setDraft(null); setCursor(null); setSelId(null); setAreaNotice(''); };
-  const hint = hintFor(tool, draft, items, tphase);
+  const hint = hintFor(tool, draft, items, tphase, !!tsetup);
   const meta = mode === 'all' ? <bdi dir="ltr">ALL VESSELS (<span className="num">{setVessels.length}</span>)</bdi> : active ? <bdi dir="ltr">{active.name}</bdi> : null;
   const anyOn = (key) => targets.some((v) => layers[v.id]?.[key]);
 
@@ -520,7 +525,7 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
   const lastDraft = draft?.points?.length >= 2 ? draft.points[draft.points.length - 1] : null;
   const timeProps = {
     points: live?.points ?? [], vesselId: tcur?.vesselId, speedStats: vessels.find((v) => v.id === tcur?.vesselId)?.speedStats, speedMode, setSpeedMode,
-    phase: tphase, readMode: timeRead, canFinish: tphase === 'draw' && draft?.points?.length >= 2, onStart: startDraw, onFinish: finish, onNewRoute: newRoute, vessels, onPickOrigin: setOrigin, onPickDest: setDest,
+    phase: tphase, readMode: timeRead, speedValid: timeSpeed >= 1 && timeSpeed <= 60, onStart: startDraw, onCancelDraw: cancelDraw, onNewRoute: newRoute, vessels, onPickOrigin: setOrigin, onPickDest: setDest,
     originName: tcur?.originName ?? '',
     destName: tphase === 'result' ? live?.destName ?? '' : tphase === 'draw' ? (lastDraft ? coordsName(lastDraft) : '') : pend?.name ?? '',
     fallback: !!tcur?.fallback, knots: timeSpeed,

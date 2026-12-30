@@ -12,7 +12,7 @@ import { Tooltip } from '../../ui/Badges';
 import { COMPARE_KNOTS, KIND_LABEL, inRange, metrics } from '../../map/scene';
 import { LISTS } from '../../data/vessels';
 import { UNITS, formatArea, formatBearing, formatDistance, formatDuration, formatEta, formatEtaShort, formatStopTime, fromInputValue, fromUnit, toInputValue, toUnit, travelHours, zoneLabel } from '../../map/units';
-import { timeStops } from '../../map/timeStops';
+import { coordsName as coordsOf, timeStops } from '../../map/timeStops';
 import { fmtFull, rangeLabel, spanLabel } from '../../map/range';
 
 const NAMES = { distance: 'מרחק', radius: 'רדיוס חופשי', area: 'שטח', time: 'חישוב זמנים', height: 'גובה ופרופיל', terrain: 'חקירת שטח', prox: 'מעגלי קרבה', route: 'מסלול' };
@@ -93,7 +93,7 @@ export function Actions({ copy, onClear, clearDisabled, clearLabel = 'נקה', h
 
 const fd = (m, unit) => formatDistance(m, unit);
 export const coord = (c) => `${Math.abs(c[1]).toFixed(4)}°${c[1] >= 0 ? 'N' : 'S'} ${Math.abs(c[0]).toFixed(4)}°${c[0] >= 0 ? 'E' : 'W'}`;
-const coordsOf = (ll) => `${ll[1].toFixed(3)}, ${ll[0].toFixed(3)}`;
+const lt = (v, u) => `\u2066${v} ${u}\u2069`; // זוג מספר ויחידה בהעתקה: LTR גם בטקסט RTL
 const DemoTag = () => <span className="ui-chip tag">נתוני דמה</span>;
 
 function SavedList({ items, selId, unit, max, onSelect, onToggle, onDelete }) {
@@ -156,11 +156,11 @@ export function GeneralPanel({ tool, time, onSpeed, onHover, live, m, unit, setU
         const at = formatStopTime(st.at, time.departMs, time.tz);
         const name = i === 0 ? time.originName : i === last && time.destName ? time.destName : coordsOf(st.ll);
         const label = i === 0 ? 'מוצא' : i === last ? 'יעד' : `ביניים ${i}`;
-        const seg = i ? ` · קטע: ${fd(st.seg, unit).value} ${fd(st.seg, unit).unit}` : '';
+        const seg = i ? ` · קטע: ${lt(fd(st.seg, unit).value, fd(st.seg, unit).unit)}` : '';
         return `${label}: ${name} · ${at}${seg}`;
       };
       copy.push(...stops.map(stopLine),
-        `מרחק כולל: ${t.value} ${t.unit}`, `מהירות: ${m.knots} קשר`, `משך: ${formatDuration(m.hours)}`,
+        `מרחק כולל: ${lt(t.value, t.unit)}`, `מהירות: ${m.knots} קשר`, `משך: ${formatDuration(m.hours)}`,
         `יציאה: ${formatEta(time.departMs, time.tz)} ${z}`, `שעת הגעה: ${eta} ${z} (הערכה בקו ישר)`, `אזור זמן: ${z}`);
       }
     } else if (tool === 'height') {
@@ -317,14 +317,14 @@ function TimeAnswer({ eta, tz, hours, distance }) {
         <Num>{eta}</Num>
         <span className="mt-readout-unit">{zoneLabel(tz)}</span>
       </div>
-      <div className="mt-answer-sub">{formatDuration(hours)} · <Num>{distance.value}</Num> <span className="mt-readout-unit">{distance.unit}</span></div>
+      <div className="mt-answer-sub">{formatDuration(hours)} · <Ltr><span className="num">{distance.value}</span> <span className="mt-readout-unit">{distance.unit}</span></Ltr></div>
       <p className="mt-answer-note">הערכה בקו ישר</p>
     </div>
   );
 }
 
 /** שדה חיפוש אחד למוצא ויעד: כלים ונמלים בקבוצות. מציג את הבחירה (נבחרת בהתמקדות), והקלדה מחליפה אותה */
-function PlaceField({ label, optional, placeholder, name, vessels, onPick }) {
+function PlaceField({ label, optional, placeholder, name, vessels, onPick, readOnly, onClear }) {
   const [q, setQ] = useState(null);
   const s = (q ?? '').trim().toLowerCase();
   const vs = s ? vessels.filter((v) => v.name.toLowerCase().includes(s) || v.imo.includes(s) || v.mmsi.includes(s)).slice(0, 6) : [];
@@ -339,15 +339,18 @@ function PlaceField({ label, optional, placeholder, name, vessels, onPick }) {
       <span className="mt-readout-label">{label}{optional && <> <span className="tm-opt">(רשות)</span></>}</span>
       <div className="search mt-port-search" onFocusCapture={(e) => e.target.select?.()} onBlurCapture={() => setQ(null)}>
         <Search size={16} aria-hidden="true" />
-        <Combobox value={q ?? name} onChange={setQ} ariaLabel={label} placeholder={placeholder} inputDir="auto" inputClassName="" emptyText="לא נמצאו כלים או נמלים" groups={groups}
-        onSelect={choose} onEnter={() => { const f = groups[0].items[0] ?? groups[1].items[0]; if (f) choose(f); }} />
+        {readOnly
+          ? <input value={name} readOnly dir="auto" aria-label={label} placeholder={placeholder} />
+          : <Combobox value={q ?? name} onChange={setQ} ariaLabel={label} placeholder={placeholder} inputDir="auto" inputClassName="" emptyText="לא נמצאו כלים או נמלים" groups={groups}
+            onSelect={choose} onEnter={() => { const f = groups[0].items[0] ?? groups[1].items[0]; if (f) choose(f); }} />}
+        {!readOnly && onClear && name && <Button variant="icon" size="sm" aria-label={`נקה ${label}`} onClick={() => { setQ(null); onClear(); }}><X size={16} aria-hidden="true" /></Button>}
       </div>
     </div>
   );
 }
 
 /** שורה אחת, שני שדות קטנים עם תוויות: יציאה (כפתור-שדה שפותח חלון קטן: תאריך ושעה ו"עכשיו") ומהירות (שדה מספר גלוי) */
-function DepartSpeed({ time, knots, onSpeed, hideSpeed }) {
+function DepartSpeed({ time, knots, onSpeed, hideSpeed, autoFocusSpeed }) {
   const [open, setOpen] = useState(false);
   const [txt, setTxt] = useState(null);
   const close = () => { setOpen(false); setTxt(null); };
@@ -370,7 +373,7 @@ function DepartSpeed({ time, knots, onSpeed, hideSpeed }) {
         {!hideSpeed && (
           <label className="mt-readout">
             <span className="mt-readout-label">מהירות (קשר)</span>
-            <KnotField value={knots} label="מהירות בקשרים" placeholder="קשר" allowEmpty={time.phase === 'setup'} onValue={onSpeed} />
+            <KnotField autoFocus={autoFocusSpeed} value={knots} label="מהירות בקשרים" placeholder="קשר" allowEmpty={time.phase === 'setup'} onValue={onSpeed} />
           </label>
         )}
       </div>
@@ -402,18 +405,19 @@ function SpeedTable({ time, onSpeed, total }) {
   };
   return (
     <div className="tm-speeds">
-      <div className={`tm-sprow head${time.phase === 'draw' ? ' two' : ''}`} aria-hidden="true"><span /><span>מהירות (קשר)</span>{time.phase !== 'draw' && <span>הגעה ({zoneLabel(time.tz)})</span>}</div>
+      <div className={`tm-sprow head${time.phase !== 'result' ? ' two' : ''}`} aria-hidden="true"><span /><span>מהירות (קשר)</span>{time.phase === 'result' && <span>הגעה ({zoneLabel(time.tz)})</span>}<span /></div>
       <div role="radiogroup" aria-label="מהירות לחישוב">
         {rows.map(([id, label, k], i) => (
-          <div key={id} role="radio" aria-checked={mode === id} tabIndex={mode === id ? 0 : -1} className={`tm-sprow${mode === id ? ' on' : ''}${time.phase === 'draw' ? ' two' : ''}`}
+          <div key={id} role="radio" aria-checked={mode === id} tabIndex={mode === id ? 0 : -1} className={`tm-sprow${mode === id ? ' on' : ''}${time.phase !== 'result' ? ' two' : ''}`}
             onClick={(e) => { if (e.target.tagName !== 'INPUT') pick(id); }} onKeyDown={(e) => move(e, i)}>
             <span>{label}</span>
             {id === 'other'
-              ? <input ref={field} className="ui-input sm mt-field" type="text" inputMode="decimal" dir="ltr" aria-label="מהירות אחרת בקשרים" value={other}
+              ? <input ref={field} className="ui-input sm mt-field" type="text" inputMode="decimal" dir="ltr" aria-label="מהירות אחרת בקשרים" placeholder="קשר" value={other}
                   onFocus={() => { if (mode !== 'other') { time.setSpeedMode('other'); if (rows[3][2]) onSpeed(rows[3][2]); else if (time.phase === 'setup') onSpeed(null); } }}
                   onChange={(e) => { setOther(e.target.value); const n = Number(e.target.value); if (Number.isFinite(n) && n > 0 && n <= 60) onSpeed(n); else if (time.phase === 'setup') onSpeed(null); }} />
               : <Num>{k}</Num>}
-            {time.phase !== 'draw' && <Num>{arrival(k)}</Num>}
+            {time.phase === 'result' && <Num>{arrival(k)}</Num>}
+            <span className="tm-dot" aria-hidden="true" />
           </div>
         ))}
       </div>
@@ -427,7 +431,7 @@ function PrimaryAction({ time }) {
   const tipId = useId();
   const reason = 'הזן מהירות כדי להתחיל';
   if (time.phase === 'draw') return <Button size="sm" onClick={time.onCancelDraw}>ביטול שרטוט</Button>;
-  if (time.phase === 'result') return <Button variant="primary" className="tm-primary" onClick={time.onNewRoute}>מסלול חדש</Button>;
+  if (time.phase === 'result') return <Button className="tm-primary" onClick={time.onNewRoute}>מסלול חדש</Button>;
   if (time.speedValid) return <Button variant="primary" className="tm-primary" onClick={time.onStart}>שרטט במפה</Button>;
   return (
     <Tooltip text={reason} focusable delay={250}>
@@ -439,23 +443,26 @@ function PrimaryAction({ time }) {
 
 /** קלט חישוב זמנים (שלבים 13, 13ב, 13ד, 13ו): מוצא ויעד, יציאה, מהירות (או טבלת מהירויות לכלי), וכפתור ראשי לפי המצב */
 function TimeSetup({ time, knots, onSpeed, total }) {
+  const setup = time.phase === 'setup';
+  const ro = !setup;
+  const ph = setup ? 'חפש כלי או נמל' : 'חפש כלי או נמל, או לחץ במפה';
+  const origin = <PlaceField label="מוצא" optional={setup} readOnly={ro} onClear={time.onClearOrigin} placeholder={setup ? ph : 'לחיצה על המפה למוצא'} name={time.originName} vessels={time.vessels} onPick={time.onPickOrigin} />;
+  const dest = <PlaceField label="יעד" optional={setup} readOnly={ro} onClear={time.onClearDest} placeholder={setup ? ph : 'לחיצה כפולה ליעד'} name={time.destName} vessels={time.vessels} onPick={time.onPickDest} />;
+  const dep = <DepartSpeed time={time} knots={knots} onSpeed={onSpeed} hideSpeed={!!time.speedStats} autoFocusSpeed={setup && !time.speedStats} />;
   return (
     <>
-      <PlaceField label="מוצא" optional={time.phase === 'setup'} placeholder={time.phase === 'setup' ? 'חפש כלי או נמל' : 'חפש כלי או נמל, או לחץ במפה'} name={time.originName} vessels={time.vessels} onPick={time.onPickOrigin} />
-      <PlaceField label="יעד" optional={time.phase === 'setup'} placeholder={time.phase === 'setup' ? 'חפש כלי או נמל' : 'חפש כלי או נמל, או לחץ במפה'} name={time.destName} vessels={time.vessels} onPick={time.onPickDest} />
-      <DepartSpeed time={time} knots={knots} onSpeed={onSpeed} hideSpeed={!!time.speedStats} />
-      {time.speedStats && <SpeedTable key={time.vesselId} time={time} onSpeed={onSpeed} total={total} />}
+      {setup && !time.speedStats ? <>{dep}{origin}{dest}</> : <>{origin}{time.speedStats && <SpeedTable key={time.vesselId} time={time} onSpeed={onSpeed} total={total} />}{dep}{dest}</>}
       <PrimaryAction time={time} />
     </>
   );
 }
 
 /** שדה מהירות בקשרים (מספר חיובי); allowEmpty: ריק = ביטול הערך */
-function KnotField({ value, onValue, label, placeholder, allowEmpty }) {
+function KnotField({ value, onValue, label, placeholder, allowEmpty, autoFocus }) {
   const [text, setText] = useState(value == null ? '' : String(value));
   useEffect(() => setText(value == null ? '' : String(value)), [value]);
   return (
-    <input className="ui-input sm mt-field" type="text" inputMode="decimal" dir="ltr" aria-label={label} value={text} placeholder={placeholder}
+    <input className="ui-input sm mt-field" type="text" inputMode="decimal" dir="ltr" aria-label={label} value={text} placeholder={placeholder} autoFocus={autoFocus}
       onChange={(e) => {
         setText(e.target.value);
         if (allowEmpty && e.target.value.trim() === '') { onValue(null); return; }

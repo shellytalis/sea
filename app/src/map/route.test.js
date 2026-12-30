@@ -51,7 +51,7 @@ test('timeStops: שעה מצטברת מהיציאה והמהירות, ומרחק
   assert.equal(st[0].at, 0);
   assert.ok(Math.abs(st[1].seg - st[2].seg) < 1);
   assert.ok(Math.abs(st[2].at - 2 * st[1].at) < 1e3);
-  assert.equal(coordsName([34.5678, 32.1234]), '32.123, 34.568');
+  assert.equal(coordsName([34.5678, 32.1234]), '32.123°N 34.568°E');
 });
 
 test('speedStats (דמה): קבועים לפי מזהה, 6..16 קשר ו-min < avg < max, לכל כלי', () => {

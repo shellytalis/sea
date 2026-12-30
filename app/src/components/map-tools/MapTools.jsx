@@ -522,12 +522,12 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
 
   // שדות ונתוני מוצא/יעד לפי מצב: הגדרה (בחירה בחיפוש), שרטוט (הנקודה הראשונה והאחרונה), תוצאה (המסלול)
   const tcur = tphase === 'setup' ? tsetup : tphase === 'draw' ? draft : live;
-  const lastDraft = draft?.points?.length >= 2 ? draft.points[draft.points.length - 1] : null;
   const timeProps = {
     points: live?.points ?? [], vesselId: tcur?.vesselId, speedStats: vessels.find((v) => v.id === tcur?.vesselId)?.speedStats, speedMode, setSpeedMode,
     phase: tphase, readMode: timeRead, speedValid: timeSpeed >= 1 && timeSpeed <= 60, onStart: startDraw, onCancelDraw: cancelDraw, onNewRoute: newRoute, vessels, onPickOrigin: setOrigin, onPickDest: setDest,
     originName: tcur?.originName ?? '',
-    destName: tphase === 'result' ? live?.destName ?? '' : tphase === 'draw' ? (lastDraft ? coordsName(lastDraft) : '') : pend?.name ?? '',
+    destName: tphase === 'result' ? live?.destName ?? '' : tphase === 'draw' ? '' : pend?.name ?? '', // בשרטוט היעד ריק: מוצג רק אחרי הסיום
+    onClearOrigin: () => setTsetup(null), onClearDest: () => setPend(null),
     fallback: !!tcur?.fallback, knots: timeSpeed,
     departMode: depart.mode, departMs, setDepart: (mode, ms) => setDepartState({ mode, ms: mode === 'custom' ? (ms ?? Date.now()) : null }), tz,
   };

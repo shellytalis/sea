@@ -4,6 +4,7 @@ import { bearing, distance } from './geodesy.js';
 import { demoTrack, markLabel, markStep, trackStats } from './route.js';
 import { NM, formatDuration, formatEta, formatEtaShort, formatStopTime, fromInputValue, toInputValue, travelHours, zoneLabel } from './units.js';
 import { coordsName, timeStops } from './timeStops.js';
+import { VESSELS } from '../data/vessels.js';
 import { getTimeZone } from './timezone.js';
 
 const close = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} expected ${b} ± ${tol}, got ${a}`);
@@ -51,6 +52,13 @@ test('timeStops: שעה מצטברת מהיציאה והמהירות, ומרחק
   assert.ok(Math.abs(st[1].seg - st[2].seg) < 1);
   assert.ok(Math.abs(st[2].at - 2 * st[1].at) < 1e3);
   assert.equal(coordsName([34.5678, 32.1234]), '32.123, 34.568');
+});
+
+test('speedStats (דמה): min <= avg <= max, והכלי בלי מהירות מעל 1 קשר בלי נתונים', () => {
+  for (const v of VESSELS) {
+    if (v.speed >= 1) { assert.ok(v.speedStats.min >= 1 && v.speedStats.min <= v.speedStats.avg && v.speedStats.avg <= v.speedStats.max, v.id); } else assert.equal(v.speedStats, undefined);
+  }
+  assert.ok(VESSELS.some((v) => v.speedStats));
 });
 
 test('getTimeZone: מקור יחיד לאזור הזמן, ברירת מחדל מקומי', () => {

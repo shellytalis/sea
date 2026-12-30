@@ -312,11 +312,18 @@ const HISTORY = {
 
 const RANK = { critical: 4, high: 3, medium: 2, low: 1, unassessed: 0, none: 0 };
 
+/**
+ * נתוני דמה: סטטיסטיקת מהירות ל-7 ימים אחרונים, בלי תקופות מתחת ל-1 קשר (מינימלית, ממוצעת, ואחוזון 95 כמקסימלית).
+ * מחושבת מהמהירות הנוכחית. כלי בלי מהירות מעל 1 קשר: אין נתונים (undefined).
+ */
+const demoSpeedStats = (speed) => (speed >= 1 ? { min: Math.max(1, Math.round(speed * 6) / 10), avg: speed, max: Math.round(speed * 115) / 100 } : undefined);
+
 /** @type {Vessel[]} */
 export const VESSELS = RAW_ALL.map((v) => {
   const indicators = INDICATORS[v.id] ?? [];
   const risk = indicators.reduce((a, i) => (RANK[i.severity] > RANK[a] ? i.severity : a), v.assessed === false ? "unassessed" : "none");
-  return { ...v, ...EXTRA[v.id], indicators, risk, history: HISTORY[v.id] ?? [] };
+  const full = { ...v, ...EXTRA[v.id] };
+  return { ...full, speedStats: demoSpeedStats(full.speed), indicators, risk, history: HISTORY[v.id] ?? [] };
 });
 
 /** פעילות כללית ממקור א: דמה, בנויה מנתוני הכלי */

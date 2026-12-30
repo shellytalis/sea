@@ -163,3 +163,11 @@
 .ui-pop.tm-pop { display: grid; gap: var(--space-2); padding: var(--space-3); min-width: 220px; }
 .mt-disclose { display: flex; align-items: center; justify-content: space-between; width: 100%; height: var(--control-h-sm); padding: 0; background: none; border: 0; border-top: 1px solid var(--border-subtle); font-size: var(--fs-xs); font-weight: 600; color: var(--text-secondary); }
 .mt-disclose:hover { color: var(--text-primary); }
+/* טבלת מהירויות הכלי (שלב 13ד): שורה אחת פעילה (radio) */
+.tm-speeds { display: grid; gap: var(--space-1); }
+.tm-sprow { display: grid; grid-template-columns: 1.2fr 1fr 1.2fr; align-items: center; gap: var(--space-2); min-height: var(--control-h-sm); padding: 0 var(--space-2); border: 1px solid transparent; border-radius: var(--radius-sm); font-size: var(--fs-sm); color: var(--text-primary); cursor: pointer; }
+.tm-sprow.head { min-height: var(--space-5); font-size: var(--fs-xs); color: var(--text-secondary); cursor: default; }
+.tm-sprow[role='radio']:hover { background: var(--surface-raised); }
+.tm-sprow.on { background: var(--accent-bg); border-color: var(--accent); }
+.tm-sprow:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.tm-sprow .mt-field { width: 100%; min-width: 0; }

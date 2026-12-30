@@ -315,9 +315,9 @@ function TimeAnswer({ eta, hours, distance, valid }) {
   return (
     <div className="mt-answer">
       <div className="mt-answer-eta">
-        {valid ? <Num>{eta}</Num> : <Ltr><span className="num">{distance.value}</span> <span className="mt-readout-unit">{distance.unit}</span></Ltr>}
+        {valid ? <Num>{eta}</Num> : <Ltr className="mt-val"><span className="num">{distance.value}</span><span className="mt-readout-unit">{distance.unit}</span></Ltr>}
       </div>
-      <div className="mt-answer-sub">{valid ? <>{formatDuration(hours)} · <Ltr><span className="num">{distance.value}</span> <span className="mt-readout-unit">{distance.unit}</span></Ltr></> : 'הזן מהירות לחישוב זמן הגעה'}</div>
+      <div className="mt-answer-sub">{valid ? <>{formatDuration(hours)} · <Ltr className="mt-val"><span className="num">{distance.value}</span><span className="mt-readout-unit">{distance.unit}</span></Ltr></> : 'הזן מהירות לחישוב זמן הגעה'}</div>
     </div>
   );
 }

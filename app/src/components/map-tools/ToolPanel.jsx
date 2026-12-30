@@ -80,12 +80,12 @@ function CopyButton({ lines }) {
 }
 
 /** שורת פעולות דביקה בתחתית הפאנל: "העתק", פעולות נוספות, ו"נקה" כקישור טקסטואלי בקצה */
-export function Actions({ copy, onClear, clearDisabled, children }) {
+export function Actions({ copy, onClear, clearDisabled, clearLabel = 'נקה', children }) {
   return (
     <div className="mt-actions">
       <CopyButton lines={copy.filter(Boolean)} />
       {children}
-      <Button variant="text" size="sm" className="mt-clear-link" disabled={clearDisabled} onClick={onClear}>נקה</Button>
+      <Button variant="text" size="sm" className="mt-clear-link" disabled={clearDisabled} onClick={onClear}>{clearLabel}</Button>
     </div>
   );
 }
@@ -145,6 +145,7 @@ export function GeneralPanel({ tool, time, onSpeed, onHover, live, m, unit, setU
       rows.push(['מרחק כולל', t.value, t.unit], ['קטעים', String(m.segments)], ['כיוון (קטע אחרון)', m.bearing == null ? '—' : formatBearing(m.bearing)]);
       copy.push(`מרחק כולל: ${t.value} ${t.unit}`, `קטעים: ${m.segments}`, m.bearing == null ? '' : `כיוון: ${formatBearing(m.bearing)}`);
     } else if (tool === 'time') {
+      if (!time.readMode) { /* אין יעד קבוע: אין תוצאה ואין העתקה */ } else {
       const t = fd(m.total, unit);
       const z = zoneLabel(time.tz);
       const eta = formatEta(time.departMs + m.hours * 36e5, time.tz);
@@ -160,6 +161,7 @@ export function GeneralPanel({ tool, time, onSpeed, onHover, live, m, unit, setU
       copy.push(...stops.map(stopLine),
         `מרחק כולל: ${t.value} ${t.unit}`, `מהירות: ${m.knots} קשר`, `משך: ${formatDuration(m.hours)}`,
         `יציאה: ${formatEta(time.departMs, time.tz)} ${z}`, `שעת הגעה: ${eta} ${z} (הערכה בקו ישר)`, `אזור זמן: ${z}`);
+      }
     } else if (tool === 'height') {
       const conv = (v) => String(unit === 'ft' ? Math.round(v / 0.3048) : Math.round(v));
       const hu = unit === 'ft' ? 'ft' : 'm';
@@ -186,8 +188,10 @@ export function GeneralPanel({ tool, time, onSpeed, onHover, live, m, unit, setU
   const circleTool = tool === 'radius';
   return (
     <Panel id="mt-panel" title={NAMES[tool]} className="mt-panel" actions={<HeaderActions unit={unit} setUnit={setUnit} onClose={onClose} />}
-      footer={<Actions copy={copy} clearDisabled={!live} onClear={onClearCurrent} />}>
-      {tool === 'time' && <TimeSetup time={time} knots={m?.knots ?? time.knots} onSpeed={onSpeed} total={m && m.points >= 2 ? m.total : null} />}
+      footer={tool === 'time'
+        ? <Actions copy={copy} clearLabel="מסלול חדש" clearDisabled={!time.originName && !time.destName} onClear={time.onNewRoute} />
+        : <Actions copy={copy} clearDisabled={!live} onClear={onClearCurrent} />}>
+      {tool === 'time' && <TimeSetup time={time} knots={m?.knots ?? time.knots} onSpeed={onSpeed} total={time.readMode && m && m.points >= 2 ? m.total : null} />}
       {circleTool && (
         <>
           <label className="mt-radius">
@@ -205,8 +209,8 @@ export function GeneralPanel({ tool, time, onSpeed, onHover, live, m, unit, setU
       ) : (
         <p className="mt-empty">{circleTool ? 'לחץ על המפה כדי לבחור מרכז.' : tool === 'height' ? 'לחץ על המפה: נקודה לקריאת גובה, שתי נקודות ויותר לפרופיל.' : tool === 'time' ? 'בחר מוצא ויעד, או לחץ על המפה: מוצא, נקודות ביניים ויעד.' : 'לחץ על המפה כדי להתחיל במדידה.'}</p>
       )}
-      {tool === 'time' && m && m.points >= 2 && <TimeAnswer eta={formatEta(time.departMs + m.hours * 36e5, time.tz)} tz={time.tz} hours={m.hours} distance={fd(m.total, unit)} />}
-      {tool === 'time' && m && m.points >= 2 && !time.speedStats && <CompareTable total={m.total} departMs={time.departMs} tz={time.tz} />}
+      {tool === 'time' && time.readMode && m && m.points >= 2 && <TimeAnswer eta={formatEta(time.departMs + m.hours * 36e5, time.tz)} tz={time.tz} hours={m.hours} distance={fd(m.total, unit)} />}
+      {tool === 'time' && time.readMode && m && m.points >= 2 && !time.speedStats && <CompareTable total={m.total} departMs={time.departMs} tz={time.tz} />}
       {tool === 'height' && m && m.points >= 2 && <ProfileChart samples={m.samples} stats={m.stats} unit={unit} onHover={onHover} />}
       {tool !== 'time' && <SavedList items={items} selId={selId} unit={unit} max={max} onSelect={onSelect} onToggle={onToggle} onDelete={onDelete} />}
     </Panel>
@@ -378,7 +382,7 @@ function DepartSpeed({ time, knots, onSpeed, hideSpeed }) {
  * מוצא שהוא כלי עם נתוני מהירות (דמה: 7 ימים אחרונים, בלי זמן עמידה): טבלה של מינימלית / ממוצעת / מקסימלית / אחרת, שורה אחת פעילה (radio).
  * לכל שורה הגעה לפי המהירות שלה; הפעילה קובעת את התוצאה, את תוויות המפה ואת ההעתקה.
  */
-function SpeedTable({ time, knots, onSpeed, total }) {
+function SpeedTable({ time, onSpeed, total }) {
   const st = time.speedStats;
   const [other, setOther] = useState('');
   const field = useRef(null);
@@ -417,22 +421,14 @@ function SpeedTable({ time, knots, onSpeed, total }) {
   );
 }
 
-/** מצב קריאה / שרטוט: "סיום" (פעיל מ-2 נקודות) בזמן שרטוט, ו"מסלול חדש" אחרי שהמסלול הושלם */
-function RouteActions({ time }) {
-  return time.readMode
-    ? <Button size="sm" onClick={time.onNewRoute}>מסלול חדש</Button>
-    : <Button size="sm" disabled={!time.canFinish} onClick={time.onFinish}>סיום</Button>;
-}
-
-/** קלט חישוב זמנים (שלבים 13, 13ב, 13ד): מוצא ויעד, יציאה, מהירות (או טבלת מהירויות לכלי), וסיום / מסלול חדש */
+/** קלט חישוב זמנים (שלבים 13, 13ב, 13ד, 13ה): מוצא ויעד, יציאה, ומהירות (או טבלת מהירויות לכלי) */
 function TimeSetup({ time, knots, onSpeed, total }) {
   return (
     <>
       <PlaceField label="מוצא" name={time.originName} vessels={time.vessels} onPick={time.onPickOrigin} />
       <PlaceField label="יעד" name={time.destName} vessels={time.vessels} onPick={time.onPickDest} />
       <DepartSpeed time={time} knots={knots} onSpeed={onSpeed} hideSpeed={!!time.speedStats} />
-      {time.speedStats && <SpeedTable key={time.vesselId} time={time} knots={knots} onSpeed={onSpeed} total={total} />}
-      <RouteActions time={time} />
+      {time.speedStats && <SpeedTable key={time.vesselId} time={time} onSpeed={onSpeed} total={total} />}
     </>
   );
 }

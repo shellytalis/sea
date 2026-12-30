@@ -314,16 +314,22 @@ const RANK = { critical: 4, high: 3, medium: 2, low: 1, unassessed: 0, none: 0 }
 
 /**
  * נתוני דמה: סטטיסטיקת מהירות ל-7 ימים אחרונים, בלי תקופות מתחת ל-1 קשר (מינימלית, ממוצעת, ואחוזון 95 כמקסימלית).
- * מחושבת מהמהירות הנוכחית. כלי בלי מהירות מעל 1 קשר: אין נתונים (undefined).
+ * קבועה ודטרמיניסטית לפי מזהה הכלי, לא תלויה במהירות הנוכחית. טווח 6 עד 16 קשר, ו-min < avg < max.
  */
-const demoSpeedStats = (speed) => (speed >= 1 ? { min: Math.max(1, Math.round(speed * 6) / 10), avg: speed, max: Math.round(speed * 115) / 100 } : undefined);
+const idHash = (id, k) => { let n = 0; for (const c of String(id)) n = (n * 131 + c.charCodeAt(0)) % 9973; const x = Math.sin(n * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
+export const demoSpeedStats = (id) => {
+  const min = Math.round((6 + idHash(id, 1) * 2) * 10) / 10; // 6.0–8.0
+  const avg = Math.round((min + 1 + idHash(id, 2) * 2) * 10) / 10; // min+1 .. min+3 (עד 11)
+  const max = Math.round((avg + 1 + idHash(id, 3) * 4) * 10) / 10; // avg+1 .. avg+5 (עד 16)
+  return { min, avg, max };
+};
 
 /** @type {Vessel[]} */
 export const VESSELS = RAW_ALL.map((v) => {
   const indicators = INDICATORS[v.id] ?? [];
   const risk = indicators.reduce((a, i) => (RANK[i.severity] > RANK[a] ? i.severity : a), v.assessed === false ? "unassessed" : "none");
   const full = { ...v, ...EXTRA[v.id] };
-  return { ...full, speedStats: demoSpeedStats(full.speed), indicators, risk, history: HISTORY[v.id] ?? [] };
+  return { ...full, speedStats: demoSpeedStats(full.id), indicators, risk, history: HISTORY[v.id] ?? [] };
 });
 
 /** פעילות כללית ממקור א: דמה, בנויה מנתוני הכלי */
@@ -356,6 +362,6 @@ export const EXTRA_VESSELS = Array.from({ length: 88 }, (_, n) => {
     destination: ["HAIFA", "PIRAEUS", "SUEZ", "JEDDAH", "FUJAIRAH"][i % 5], lastReceived: "2026-11-15 09:00", lists: [],
     stamp: { source: "מקור א", updated: "2026-11-15 09:00" },
     subType: "—", beam: 30, draft: 10, classSociety: "—", pandi: "—", beneficialOwner: "—", operator: "—", technicalManager: "—", commercialManager: "—", aisTransmitter: "Class A",
-    indicators: [], risk: "none", history: []
+    speedStats: demoSpeedStats(`v${i}`), indicators: [], risk: "none", history: []
   };
 });

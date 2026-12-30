@@ -97,7 +97,7 @@ export function buildScene({ items, draft, cursor, edit, vessels, unit, mask = n
         const when = (i) => (stops ? formatStopTime(stops[i].at, time.departMs, time.tz) : '');
         chips.push({ key: `${key}-o`, lngLat: pts[0], text: `מוצא\n${when(0)}`.trim(), color: 'draw', strong: true, multi: true, anchor: 'top', offset: [0, 16] });
         for (let i = 1; i < pts.length - 1; i++) chips.push({ key: `${key}-m${i}`, lngLat: pts[i], text: when(i), color: 'draw', anchor: 'top', offset: [0, 16] });
-        if (pts.length >= 2) chips.push({ key: `${key}-d`, lngLat: pts[pts.length - 1], text: `יעד\n${when(pts.length - 1)}`.trim(), color: 'draw', strong: true, multi: true, anchor: 'top', offset: [0, 16] });
+        if (pts.length >= 2 && key !== 'draft') chips.push({ key: `${key}-d`, lngLat: pts[pts.length - 1], text: `יעד\n${when(pts.length - 1)}`.trim(), color: 'draw', strong: true, multi: true, anchor: 'top', offset: [0, 16] });
         // כיוון הנסיעה של כלי המוצא: חץ קצר במוצא, לתצוגה בלבד (לא משפיע על החישוב)
         if (Number.isFinite(g.course)) arrows.push({ key: `${key}-course`, lngLat: pts[0], rotation: g.course, vi: 0 });
       } else if (pts.length >= 3) chips.push({ key: `${key}-t`, lngLat: pts[pts.length - 1], text: dist(pathLength(pts), unit), color: 'draw', strong: true, anchor: 'top', offset: [0, 14] });

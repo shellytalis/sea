@@ -5,6 +5,7 @@ import { resolveRange } from '../../map/range';
 import { addToolLayers, setToolData } from '../../map/layers';
 import { DEFAULT_KNOTS, buildScene, isCircle, isPolygon, metrics, withCursor } from '../../map/scene';
 import { useUnit } from '../../map/units';
+import { coordsName } from '../../map/timeStops';
 import { getTimeZone } from '../../map/timezone';
 import useMarkers from '../../map/useMarkers';
 import { DEFAULT_RADII, useVesselSet } from '../../state/vesselSet';
@@ -121,7 +122,7 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
     if (!d || isCircle(d.kind)) return;
     if (d.kind === 'terrain') { applyTerrain('close'); return; }
     if (d.points.length < (isPolygon(d.kind) ? 3 : 2)) return;
-    commit({ kind: d.kind, points: d.points, ...(d.kind === 'time' ? { speed: st.current.timeSpeed, course: d.course, fallback: d.fallback, originName: d.originName, destName: d.destName ?? 'נקודה במפה' } : {}) });
+    commit({ kind: d.kind, points: d.points, ...(d.kind === 'time' ? { speed: st.current.timeSpeed, course: d.course, fallback: d.fallback, originName: d.originName, destName: d.destName ?? coordsName(d.points[d.points.length - 1]) } : {}) });
   }, [commit, applyTerrain]);
 
   const pickGeneral = (id) => {
@@ -255,8 +256,8 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
           setItems((l) => l.filter((x) => x.kind !== 'time'));
           setSelId(null);
           const pd = st.current.pend;
-          if (pd) { setPend(null); commit({ kind: 'time', points: [ll, pd.ll], speed: st.current.timeSpeed, originName: 'נקודה במפה', destName: pd.name }); return; }
-          setDraft({ kind: 'time', points: [ll], originName: 'נקודה במפה' });
+          if (pd) { setPend(null); commit({ kind: 'time', points: [ll, pd.ll], speed: st.current.timeSpeed, originName: coordsName(ll), destName: pd.name }); return; }
+          setDraft({ kind: 'time', points: [ll], originName: coordsName(ll) });
           return;
         }
         if (list.length >= MAX_SAVED) return;
@@ -338,10 +339,12 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
   // מצב חקירת שטח: יש פוליגון סגור. מוצג רק השטח: מסכה מחוץ לפוליגון, בלי מדידות שמורות, בלי שכבות כלי השיט ובלי תווית שטח.
   // ההסתרה דרך השכבות שלנו (mt-geo, סמנים) ודרך visibility/filter של שכבות הסמלים הקיימות מבחוץ, בלי לגעת ב-MapView; ביציאה הכול חוזר.
   const explore = !!terrainItem;
+  const departMs = depart.mode === 'now' ? Math.floor(Date.now() / 6e4) * 6e4 : depart.ms; // "עכשיו" יציב בתוך הדקה
   const scene = useMemo(
     () => buildScene({
       items: [...(explore ? [] : items), ...(terrainItem ? [terrainItem] : [])], draft, cursor, edit, unit,
       mask: explore ? terrainItem.points : null,
+      time: { departMs, tz, knots: timeSpeed },
       vessels: (explore ? [] : setVessels).map((v) => ({
         vessel: v,
         vi: colors[v.id] ?? 0,
@@ -351,7 +354,7 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
       })),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [items, draft, cursor, selId, tool, unit, explore, terrainItem, setVessels, layers, radii, tracks, rr.hours, marks, activeId, colors],
+    [items, draft, cursor, selId, tool, unit, explore, terrainItem, setVessels, layers, radii, tracks, rr.hours, marks, activeId, colors, departMs, tz, timeSpeed],
   );
   featuresRef.current = scene.features;
   useEffect(() => { if (map) setToolData(map, scene.features); }, [map, scene.features]);
@@ -361,6 +364,7 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
       if (isCircle(g.kind)) return h.idx === 'c' ? { ...g, center: ll } : { ...g, radius: Math.max(1, distance(g.center, ll)) };
       const pts = g.points.slice();
       pts[h.idx] = ll;
+      if (g.kind === 'time') return { ...g, points: pts, ...(h.idx === 0 ? { originName: coordsName(ll) } : {}), ...(g.destName && h.idx === pts.length - 1 ? { destName: coordsName(ll) } : {}) };
       return { ...g, points: pts };
     };
     if (st.current.tool?.id === 'terrain' && (h.id === 'draft' || h.id === 'terrain')) { tdispatch({ type: 'movePoint', index: h.idx, ll }); return; } // עדכון השורה ברשימה המשותפת
@@ -427,7 +431,7 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
   // כלי פיתוח וצילומי מסך: מופע המפה זמין בחלון (רק ב-dev)
   useEffect(() => { if (import.meta.env.DEV && map) { window.__seaMap = map; window.__seaFeatures = () => featuresRef.current; } }, [map]);
   useMarkers(map, [
-    ...(explore ? [] : scene.chips).map((c) => ({ key: `c-${c.key}`, lngLat: c.lngLat, text: c.text, anchor: c.anchor, offset: c.offset, className: `map-chip ${c.color}${c.vi != null ? ` vi-${c.vi}` : ''}${c.strong ? ' strong' : ''}${c.dim ? ' dim' : ''}` })),
+    ...(explore ? [] : scene.chips).map((c) => ({ key: `c-${c.key}`, lngLat: c.lngLat, text: c.text, anchor: c.anchor, offset: c.offset, className: `map-chip ${c.color}${c.vi != null ? ` vi-${c.vi}` : ''}${c.strong ? ' strong' : ''}${c.multi ? ' multi' : ''}${c.dim ? ' dim' : ''}` })),
     ...scene.arrows.map((a) => ({ key: `a-${a.key}`, lngLat: a.lngLat, rotation: a.rotation, className: `map-arrow vi-${a.vi}${a.dim ? ' dim' : ''}` })),
     ...(explore ? [] : setVessels).map((v) => ({ key: `set-${v.id}`, lngLat: [v.lon, v.lat], className: `map-ring set vi-${colors[v.id] ?? 0}${v.id === activeId ? '' : ' dim'}` })),
     ...(analysis.tab === 'now' ? hits : []).map(({ v }) => ({ key: `ring-${v.id}`, lngLat: [v.lon, v.lat], className: 'map-ring' })),
@@ -435,7 +439,7 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
       ? { key: `ev-${c.id}`, lngLat: [c.lon, c.lat], className: `map-event act-${analysis.activity}${c.id === analysis.selId ? ' sel' : ''}`, html: actIcon, label: `${actLabel}: ${c.events[0].vessel.name}`, onClick: () => selectEvent(c.id) }
       : { key: c.id, lngLat: [c.lon, c.lat], className: `map-cluster act-${analysis.activity}${c.events.some((e) => e.id === analysis.selId) ? ' sel' : ''}`, text: String(c.events.length), label: `קבוצה של ${c.events.length} אירועים, התקרב לפירוק`, onClick: () => zoomInto(c) })),
     ...(hoverLL ? [{ key: 'hover', lngLat: hoverLL, className: 'map-ring small' }] : []),
-    ...scene.handles.map((h) => ({ key: `h-${h.key}`, lngLat: h.lngLat, className: `map-handle${closableFirst && h.id === 'draft' && h.idx === 0 ? ' closable' : ''}`, draggable: true, onDrag: (ll) => moveHandle(h, ll), onDouble: h.id === 'draft' ? finish : undefined,
+    ...scene.handles.map((h) => ({ key: `h-${h.key}`, lngLat: h.lngLat, text: h.n != null ? String(h.n) : undefined, className: `map-handle${h.n != null ? ' stop' : ''}${closableFirst && h.id === 'draft' && h.idx === 0 ? ' closable' : ''}`, draggable: true, onDrag: (ll) => moveHandle(h, ll), onDouble: h.id === 'draft' ? finish : undefined,
       onClick: closableFirst && h.id === 'draft' && h.idx === 0 ? finish : undefined, // סגירת פוליגון בלחיצה על הקודקוד הראשון
       onDragEnd: h.id === 'terrain' ? () => applyTerrain('update') : undefined })),
   ]);
@@ -447,9 +451,8 @@ export default function MapTools({ map, vessels, onActivate, onSelectVessel, blo
   const meta = mode === 'all' ? <bdi dir="ltr">ALL VESSELS (<span className="num">{setVessels.length}</span>)</bdi> : active ? <bdi dir="ltr">{active.name}</bdi> : null;
   const anyOn = (key) => targets.some((v) => layers[v.id]?.[key]);
 
-  const departMs = depart.mode === 'now' ? Date.now() : depart.ms;
   const timeProps = {
-    vessels, onPickOrigin: setOrigin, onPickDest: setDest,
+    points: live?.points ?? [], vessels, onPickOrigin: setOrigin, onPickDest: setDest,
     originName: live?.originName ?? '', destName: live?.destName ?? pend?.name ?? '', fallback: !!live?.fallback, knots: timeSpeed,
     departMode: depart.mode, departMs, setDepart: (mode, ms) => setDepartState({ mode, ms: mode === 'custom' ? (ms ?? Date.now()) : null }), tz,
   };

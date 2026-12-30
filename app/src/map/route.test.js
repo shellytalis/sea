@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bearing, distance } from './geodesy.js';
 import { demoTrack, markLabel, markStep, trackStats } from './route.js';
-import { NM, formatDuration, formatEta, formatEtaShort, fromInputValue, toInputValue, travelHours, zoneLabel } from './units.js';
+import { NM, formatDuration, formatEta, formatEtaShort, formatStopTime, fromInputValue, toInputValue, travelHours, zoneLabel } from './units.js';
+import { coordsName, timeStops } from './timeStops.js';
 import { getTimeZone } from './timezone.js';
 
 const close = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} expected ${b} ± ${tol}, got ${a}`);
@@ -35,6 +36,21 @@ test('formatEta/formatEtaShort: אזור UTC ומקומי, ותווית האזו
   assert.equal(formatEta(ms, 'local'), formatEta(ms));
   assert.equal(zoneLabel('utc'), 'UTC');
   assert.equal(zoneLabel('local'), 'מקומי');
+});
+
+test('formatStopTime: בלי שנה, ועם שנה רק כשהיא שונה משנת היציאה', () => {
+  const d = Date.UTC(2026, 11, 30, 22, 0);
+  assert.equal(formatStopTime(Date.UTC(2026, 11, 31, 3, 30), d, 'utc'), '31.12 03:30');
+  assert.equal(formatStopTime(Date.UTC(2027, 0, 1, 3, 30), d, 'utc'), '01.01.2027 03:30');
+});
+
+test('timeStops: שעה מצטברת מהיציאה והמהירות, ומרחק כל קטע', () => {
+  const pts = [[0, 0], [0, 1], [0, 2]];
+  const st = timeStops(pts, 10, 0);
+  assert.equal(st[0].at, 0);
+  assert.ok(Math.abs(st[1].seg - st[2].seg) < 1);
+  assert.ok(Math.abs(st[2].at - 2 * st[1].at) < 1e3);
+  assert.equal(coordsName([34.5678, 32.1234]), '32.123, 34.568');
 });
 
 test('getTimeZone: מקור יחיד לאזור הזמן, ברירת מחדל מקומי', () => {

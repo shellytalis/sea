@@ -171,3 +171,4 @@
 .tm-sprow.on { background: var(--accent-bg); border-color: var(--accent); }
 .tm-sprow:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .tm-sprow .mt-field { width: 100%; min-width: 0; }
+.tm-primary { width: 100%; }

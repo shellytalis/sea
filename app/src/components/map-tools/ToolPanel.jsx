@@ -80,12 +80,12 @@ function CopyButton({ lines }) {
 }
 
 /** שורת פעולות דביקה בתחתית הפאנל: "העתק", פעולות נוספות, ו"נקה" כקישור טקסטואלי בקצה */
-export function Actions({ copy, onClear, clearDisabled, clearLabel = 'נקה', children }) {
+export function Actions({ copy, onClear, clearDisabled, clearLabel = 'נקה', hideClear = false, children }) {
   return (
     <div className="mt-actions">
       <CopyButton lines={copy.filter(Boolean)} />
       {children}
-      <Button variant="text" size="sm" className="mt-clear-link" disabled={clearDisabled} onClick={onClear}>{clearLabel}</Button>
+      {!hideClear && <Button variant="text" size="sm" className="mt-clear-link" disabled={clearDisabled} onClick={onClear}>{clearLabel}</Button>}
     </div>
   );
 }
@@ -189,7 +189,7 @@ export function GeneralPanel({ tool, time, onSpeed, onHover, live, m, unit, setU
   return (
     <Panel id="mt-panel" title={NAMES[tool]} className="mt-panel" actions={<HeaderActions unit={unit} setUnit={setUnit} onClose={onClose} />}
       footer={tool === 'time'
-        ? <Actions copy={copy} clearLabel="מסלול חדש" clearDisabled={!time.originName && !time.destName} onClear={time.onNewRoute} />
+        ? <Actions copy={copy} hideClear />
         : <Actions copy={copy} clearDisabled={!live} onClear={onClearCurrent} />}>
       {tool === 'time' && <TimeSetup time={time} knots={m?.knots ?? time.knots} onSpeed={onSpeed} total={time.readMode && m && m.points >= 2 ? m.total : null} />}
       {circleTool && (
@@ -421,7 +421,7 @@ function SpeedTable({ time, onSpeed, total }) {
   );
 }
 
-/** קלט חישוב זמנים (שלבים 13, 13ב, 13ד, 13ה): מוצא ויעד, יציאה, ומהירות (או טבלת מהירויות לכלי) */
+/** קלט חישוב זמנים (שלבים 13, 13ב, 13ד, 13ו): מוצא ויעד, יציאה, מהירות (או טבלת מהירויות לכלי), וכפתור ראשי לפי המצב */
 function TimeSetup({ time, knots, onSpeed, total }) {
   return (
     <>
@@ -429,6 +429,9 @@ function TimeSetup({ time, knots, onSpeed, total }) {
       <PlaceField label="יעד" name={time.destName} vessels={time.vessels} onPick={time.onPickDest} />
       <DepartSpeed time={time} knots={knots} onSpeed={onSpeed} hideSpeed={!!time.speedStats} />
       {time.speedStats && <SpeedTable key={time.vesselId} time={time} onSpeed={onSpeed} total={total} />}
+      <Button variant="primary" className="tm-primary" disabled={time.phase === 'draw' && !time.canFinish} onClick={time.phase === 'setup' ? time.onStart : time.phase === 'draw' ? time.onFinish : time.onNewRoute}>
+        {time.phase === 'setup' ? 'התחל שרטוט' : time.phase === 'draw' ? 'סיום' : 'מסלול חדש'}
+      </Button>
     </>
   );
 }

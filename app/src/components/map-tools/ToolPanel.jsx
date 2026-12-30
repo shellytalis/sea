@@ -448,7 +448,7 @@ function TimeSetup({ time, knots, onSpeed, answer }) {
     <>
       {isVessel && <SpeedTable key={time.vesselId} time={time} onSpeed={onSpeed} />}
       <DepartSpeed time={time} knots={knots} onSpeed={onSpeed} hideSpeed={isVessel} autoFocusSpeed={setup && !isVessel} />
-      <div className="tm-places">{origin}{time.destName && dest}</div>
+      <div className="tm-places">{origin}{dest}</div>
       {time.phase === 'result' && answer}
       <PrimaryAction time={time} />
     </>

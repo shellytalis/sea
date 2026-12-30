@@ -93,10 +93,11 @@ export function buildScene({ items, draft, cursor, edit, vessels, unit, mask = n
         chips.push({ key: `${key}-s${i}`, lngLat: greatCircle(pts[i - 1], pts[i], 2)[1], text: dist(distance(pts[i - 1], pts[i]), unit), color: 'draw', anchor: 'bottom', offset: [0, -8] });
       }
       if (g.kind === 'time' && pts.length >= 1) {
-        const stops = time ? timeStops(pts, g.speed ?? time.knots, time.departMs) : null;
+        const knots = g.speed ?? time?.knots; // בלי מהירות תקינה: התוויות מציגות מרחק בלבד
+        const stops = time && knots ? timeStops(pts, knots, time.departMs) : null;
         const when = (i) => (stops ? formatStopTime(stops[i].at, time.departMs, time.tz) : '');
         chips.push({ key: `${key}-o`, lngLat: pts[0], text: `מוצא\n${when(0)}`.trim(), color: 'draw', strong: true, multi: true, anchor: 'top', offset: [0, 16] });
-        for (let i = 1; i < pts.length - 1; i++) chips.push({ key: `${key}-m${i}`, lngLat: pts[i], text: when(i), color: 'draw', anchor: 'top', offset: [0, 16] });
+        for (let i = 1; stops && i < pts.length - 1; i++) chips.push({ key: `${key}-m${i}`, lngLat: pts[i], text: when(i), color: 'draw', anchor: 'top', offset: [0, 16] });
         if (pts.length >= 2 && key !== 'draft') chips.push({ key: `${key}-d`, lngLat: pts[pts.length - 1], text: `יעד\n${when(pts.length - 1)}`.trim(), color: 'draw', strong: true, multi: true, anchor: 'top', offset: [0, 16] });
         // כיוון הנסיעה של כלי המוצא: חץ קצר במוצא, לתצוגה בלבד (לא משפיע על החישוב)
         if (Number.isFinite(g.course)) arrows.push({ key: `${key}-course`, lngLat: pts[0], rotation: g.course, vi: 0 });

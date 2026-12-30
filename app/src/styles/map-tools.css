@@ -183,3 +183,5 @@
 .tm-dot { width: var(--space-4); height: var(--space-4); border-radius: 50%; background: var(--surface); border: 2px solid var(--border-strong); }
 .tm-sprow.on .tm-dot { background: var(--accent); border-color: var(--accent); box-shadow: inset 0 0 0 3px var(--surface-raised); }
 .mt-port-search .ui-btn { flex: none; }
+.tm-sphead { display: flex; align-items: center; justify-content: flex-start; gap: var(--space-1); }
+.tm-info { display: inline-flex; color: var(--text-secondary); }

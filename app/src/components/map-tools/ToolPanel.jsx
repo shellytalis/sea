@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Check, ChevronDown, Copy, Eye, EyeOff, Search, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, Copy, Eye, EyeOff, Info, Search, Trash2, X } from 'lucide-react';
 import Combobox from '../../ui/Combobox';
 import Popover from '../../ui/Popover';
 import { searchPorts } from '../../data/ports';
@@ -400,7 +400,10 @@ function SpeedTable({ time, onSpeed }) {
   };
   return (
     <div className="tm-speeds">
-      <div className={`tm-sprow head`} aria-hidden="true"><span /><span>מהירות (קשר)</span><span /></div>
+      <div className="tm-sphead mt-readout-label">
+        מהירות (קשר)
+        <Tooltip focusable delay={250} text="לפי 7 הימים האחרונים, בלי זמן עמידה"><span role="img" aria-label="הסבר על חישוב המהירות" className="tm-info"><Info size={12} /></span></Tooltip>
+      </div>
       <div role="radiogroup" aria-label="מהירות לחישוב">
         {rows.map(([id, label, k], i) => (
           <div key={id} role="radio" aria-checked={mode === id} tabIndex={mode === id ? 0 : -1} className={`tm-sprow${mode === id ? ' on' : ''}`}
@@ -415,7 +418,6 @@ function SpeedTable({ time, onSpeed }) {
           </div>
         ))}
       </div>
-      <p className="mt-answer-note">לפי 7 ימים אחרונים, בלי זמן עמידה</p>
     </div>
   );
 }

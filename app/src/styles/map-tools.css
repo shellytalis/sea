@@ -161,7 +161,9 @@
 .tm-prow { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: var(--control-h-sm); }
 .tm-prow-label { color: var(--text-secondary); }
 .tm-prow-val { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); text-align: end; }
-.tm-prow-hint { color: var(--text-secondary); }
+.tm-prow-hint { grid-column: 2 / -1; color: var(--text-secondary); text-align: start; }
+.tm-link { padding: 0; background: none; border: 0; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
+.tm-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
 .tm-prow-btns { display: flex; align-items: center; }
 .tm-prow.editing .search { grid-column: 2 / -1; }
 .tm-keys { margin: 0; }

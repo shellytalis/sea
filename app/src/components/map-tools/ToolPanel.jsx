@@ -355,11 +355,16 @@ function PlaceField({ label, hint, name, vessels, onPick, onClear, forceEdit, on
   return (
     <div className="tm-prow">
       <span className="tm-prow-label">{label}</span>
-      {name ? <Ltr className="tm-prow-val">{name}</Ltr> : <span className="tm-prow-hint">{hint}</span>}
-      <span className="tm-prow-btns">
-        {onClear && name && <Button variant="icon" size="sm" aria-label={`נקה ${label}`} onClick={() => { setQ(null); onClear(); }}><X size={16} aria-hidden="true" /></Button>}
-        <Button variant="icon" size="sm" aria-label="חיפוש כלי או נמל" onClick={() => setEditing(true)}><Search size={16} aria-hidden="true" /></Button>
-      </span>
+      {name
+        ? (
+          <>
+            <Ltr className="tm-prow-val">{name}</Ltr>
+            <span className="tm-prow-btns">
+              {onClear && <Button variant="icon" size="sm" aria-label={`נקה ${label}`} onClick={() => { setQ(null); onClear(); }}><X size={16} aria-hidden="true" /></Button>}
+            </span>
+          </>
+        )
+        : <span className="tm-prow-hint">{hint}, או <button type="button" className="tm-link" onClick={() => setEditing(true)}>חפש כלי או נמל</button></span>}
     </div>
   );
 }
@@ -470,7 +475,7 @@ function EmptyStart({ time }) {
 function TimeSetup({ time, knots, onSpeed, answer }) {
   const isVessel = !!time.speedStats;
   const origin = <PlaceField label="מוצא" onClear={time.onClearOrigin} hint="לחץ במפה" name={time.originName} vessels={time.vessels} onPick={time.onPickOrigin} />;
-  const dest = <PlaceField label="יעד" onClear={time.onClearDest} hint="לחיצה כפולה במפה" name={time.destName} vessels={time.vessels} onPick={time.onPickDest} />;
+  const dest = <PlaceField label="יעד" onClear={time.onClearDest} hint="סמן בלחיצה כפולה במפה" name={time.destName} vessels={time.vessels} onPick={time.onPickDest} />;
   // שלד אחד בכל המצבים: אזור ראשי (מהירות ויציאה), אזור משני (מוצא ויעד), ואז הכפתור או התשובה
   return (
     <>

@@ -20,7 +20,7 @@ export default function ConfirmDialog({ action = 'delete', noun, name, lines = [
       </>}>
       <p className="ui-confirm-text">
         {lines.map((l, i) => <Fragment key={i}>{i > 0 && ' '}{l}</Fragment>)}
-        {irreversible && <>{lines.length > 0 && ' '}אי אפשר לשחזר את המחיקה.</>}
+        {irreversible && <>{lines.length > 0 && <br />}אי אפשר לשחזר את המחיקה.</>}
       </p>
     </Dialog>
   );

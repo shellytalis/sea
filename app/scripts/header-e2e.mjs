@@ -22,7 +22,7 @@ const info = () => page.evaluate(() => {
   const b = document.querySelector('.tb-adv'); const r = b.getBoundingClientRect(); const cs = getComputedStyle(b);
   const title = (document.querySelector('.page-title') ?? document.querySelector('.breadcrumb') ?? document.querySelector('.tb-brand')).getBoundingClientRect(); // במפה אין כותרת גלויה: המיקום נמדד מול הלוגו
   const clock = document.querySelector('.clock').getBoundingClientRect(); const icons = document.querySelector('.tb-icons').getBoundingClientRect();
-  const tb = document.querySelector('.toolbar');
+  const tb = document.querySelector('.toolbar'); const tbr = tb.getBoundingClientRect();
   return {
     text: b.textContent.trim(), label: b.getAttribute('aria-label'), popup: b.getAttribute('aria-haspopup'), tag: b.tagName,
     pressed: b.getAttribute('aria-pressed'), expanded: b.getAttribute('aria-expanded'), active: b.classList.contains('active'),
@@ -31,7 +31,7 @@ const info = () => page.evaluate(() => {
     iconLabels: [...document.querySelectorAll('.tb-icons button')].map((x) => x.getAttribute('aria-label')),
     iconSvgs: [...document.querySelectorAll('.tb-icons svg')].map((x) => x.getAttribute('class')),
     sepBeforeGreeting: document.querySelector('.tb-user').previousElementSibling?.classList.contains('tb-sep'),
-    overflow: tb.scrollWidth > tb.clientWidth, tbH: tb.getBoundingClientRect().height,
+    tbMid: (tbr.left + tbr.right) / 2, overflow: tb.scrollWidth > tb.clientWidth, tbH: tb.getBoundingClientRect().height,
     clockW: Math.round(clock.width), clockLines: document.querySelector('.clock').getBoundingClientRect().height,
   };
 });
@@ -46,7 +46,7 @@ assert.match(i.svg, /advanced-search/);
 assert.equal(i.bg, 'rgba(0, 0, 0, 0)', 'בלי מילוי');
 assert.ok(i.border.startsWith('1px') || i.border.startsWith('0.6'), `מסגרת דקה: ${i.border}`);
 assert.ok(i.r < i.titleL && i.l > i.clockR, `מיקום בין שם המסך לשעון: ${JSON.stringify(i)}`);
-assert.equal(Math.round((i.titleL - i.r) % 4), 0, 'מרווח בכפולות של 4');
+assert.ok(Math.abs((i.l + i.r) / 2 - i.tbMid) <= 1, 'הכפתור ממורכז ביחס לרוחב הסרגל');
 assert.deepEqual(i.iconLabels, ['ספר טלפונים', "צ'אט תמיכה", 'התראות', 'מצב בהיר'], 'שורת האייקונים בלי חיפוש');
 assert.ok(i.iconSvgs.every((c) => !/sliders/.test(c)), 'נשאר אייקון סליידרים');
 assert.ok(i.sepBeforeGreeting && !i.overflow && i.tbH === 56, JSON.stringify(i));

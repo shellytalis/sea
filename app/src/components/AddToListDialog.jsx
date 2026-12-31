@@ -18,7 +18,7 @@ export default function AddToListDialog({ vessel, onClose }) {
   const groups = sortedFolders(store.state).map((f) => ({ folder: f, lists: store.lists.filter((l) => l.folderId === f.id) })).filter((g) => g.lists.length > 0);
   const add = () => {
     const l = store.lists.find((x) => x.id === sel);
-    if (l && store.addVessel(sel, vessel.id).ok) setDone(l.name);
+    if (l && store.addVessel(sel, vessel.id, { reason: note }).ok) setDone(l.name);
   };
   if (done) {
     return <Dialog title="הוספה לרשימה" onClose={onClose} footer={<Button variant="primary" onClick={onClose}>סגירה</Button>}>
@@ -32,7 +32,7 @@ export default function AddToListDialog({ vessel, onClose }) {
   }
   return <FormDialog title="הוספה לרשימה" submitLabel="הוספה" onSubmit={add} onClose={onClose} canSubmit={!!sel} dirty={!!sel || note !== ""}>
       <fieldset className="ui-checks">
-        <legend>בחר רשימה</legend>
+        <legend>בחירת רשימה</legend>
         {groups.map(({ folder, lists }) => (
           <div key={folder.id} role="group" aria-label={`תיקייה ${folder.name}`} className="ui-check-group">
             <div className="ui-check-group-label" aria-hidden="true">{folder.name}</div>
@@ -46,6 +46,6 @@ export default function AddToListDialog({ vessel, onClose }) {
           </div>
         ))}
       </fieldset>
-      <TextField label="הערה (אופציונלי)" value={note} onChange={(e) => setNote(e.target.value)} />
+      <TextField label="סיבה (אופציונלי)" value={note} onChange={(e) => setNote(e.target.value)} />
     </FormDialog>;
 }

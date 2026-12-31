@@ -3,8 +3,10 @@
 .ui-btn.secondary.tb-adv { flex: none; margin-inline-start: var(--space-4); background: transparent; border-color: var(--border-strong); color: var(--text-secondary); font-weight: 400; font-size: var(--fs-md); }
 .ui-btn.secondary.tb-adv:hover:not(:disabled) { background: var(--surface-raised); border-color: var(--border-strong); color: var(--text-primary); }
 .ui-btn.secondary.tb-adv.compact { width: var(--control-h-sm); padding: 0; }
-.toolbar > .ui-tip { margin-inline-start: var(--space-4); }
 .toolbar > .ui-tip > .tb-adv.compact { margin-inline-start: 0; }
+/* ממורכז ביחס לרוחב הסרגל כולו, לא זז עם אורך הכותרת; שאר הסרגל נשאר במקומו */
+.toolbar { position: relative; }
+.toolbar > .tb-adv, .toolbar > .ui-tip { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); margin-inline-start: 0; }
 .rail { position: relative; z-index: var(--z-popover); }
 .rail .ui-btn.rail { height: var(--space-8); min-height: var(--space-8); flex: none; }
 .rail .rail-label { display: block; max-width: 100%; padding-inline: var(--space-1); box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }

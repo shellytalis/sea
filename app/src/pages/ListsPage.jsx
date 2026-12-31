@@ -638,9 +638,8 @@ export default function ListsPage() {
       const v = resolveVessels(id).at(0);
       const cur = lists.find((x) => x.id === listId);
       return v && cur && <ConfirmDialog action="remove" noun="כלי" name={v.name} onClose={close}
-        title={<>להסיר את הכלי ״<bdi>{v.name}</bdi>״ מהרשימה ״<bdi>{cur.name}</bdi>״?</>}
         onConfirm={() => { store.removeVessel(listId, id); close(); focusSection(); setRemovedMsg(confirmDone('remove', 'כלי', 'm', 'מהרשימה')); if (selId === id) patch({ selId: null }); }}
-        lines={['הכלי יישאר במערכת.', 'הסיבה שהוזנה לו ברשימה הזו תימחק.']} />;
+        lines={[<>הכלי יוסר מהרשימה ״<bdi>{cur.name}</bdi>״ ויישאר במערכת.</>, ...(cur.meta?.[id]?.reason ? ['הסיבה שהוזנה לו ברשימה הזו תימחק.'] : [])]} />;
     }
     return null;
   })();

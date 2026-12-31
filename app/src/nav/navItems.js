@@ -10,8 +10,8 @@ export const NAV = [
   { id: 'companies', to: '/companies', icon: Building2, label: 'חברות', group: 'core', match: (p) => p.startsWith('/companies') },
   { id: 'lists', to: '/lists', icon: List, label: 'רשימות', group: 'core', match: (p) => p.startsWith('/lists') },
   { id: 'ports', to: '/ports', icon: Anchor, label: 'נמלים', group: 'core', match: (p) => p.startsWith('/ports') },
-  { id: 'tracking', to: '/tracking', icon: ListChecks, label: 'מעקב', group: 'analysis', match: (p) => p.startsWith('/tracking') },
-  { id: 'od', to: '/od', icon: Route, label: 'ניתוח', group: 'analysis', match: (p) => p.startsWith('/od') },
+  { id: 'tracking', to: '/tracking', icon: ListChecks, label: 'אוניות למעקב', short: 'מעקב', group: 'analysis', match: (p) => p.startsWith('/tracking') },
+  { id: 'od', to: '/od', icon: Route, label: 'ניתוח מקור–יעד', short: 'ניתוח', group: 'analysis', match: (p) => p.startsWith('/od') },
   { id: 'models', to: '/models', icon: FlaskConical, label: 'מודלים', group: 'analysis', match: (p) => p.startsWith('/models') },
   { id: 'ai-models', to: '/ai-models', icon: BrainCircuit, label: 'מודלי בינה מלאכותית', short: 'מודלי AI', group: 'analysis', match: (p) => p.startsWith('/ai-models') },
 ];

@@ -17,8 +17,8 @@ import { Ltr } from '../ui/Ltr';
 import SpecNote from '../ui/SpecNote';
 import { EmptyState } from '../ui/States';
 
-/** שמות דפים בסרגל העליון (לדפים ללא ישות) */
-const TITLES = { '/': 'מפה', '/companies': 'חברות', '/lists': 'רשימות', '/tracking': 'אוניות למעקב', '/od': 'ניתוח מקור–יעד', '/models': 'מודלים', '/ai-models': 'מודלי בינה מלאכותית', '/ports': 'נמלים', '/design': 'מערכת עיצוב' };
+/** שמות דפים בסרגל העליון: ה-label של פריט התפריט (nav/navItems.js, מקור אחד); כאן רק דפים שאינם בתפריט */
+const EXTRA_TITLES = { '/design': 'מערכת עיצוב' };
 
 /** משתמש לדוגמה (נתוני דמה): טקסט סטטי בסרגל העליון */
 const USER_NAME = 'דנה כהן';
@@ -53,7 +53,10 @@ function PageTitle() {
     const v = getVessel(vessel.params.id);
     return crumb('מפה', '/', v?.name ?? vessel.params.id);
   }
-  return <h1 className="page-title">{TITLES[pathname] ?? 'מסך בפיתוח'}</h1>;
+  const nav = NAV.find((n) => n.to === pathname);
+  // במפה אין כותרת גלויה (הלוגו והתפריט מסמנים איפה אנחנו); h1 נשאר לקוראי מסך
+  if (pathname === '/') return <h1 className="sr-only">{nav.label}</h1>;
+  return <h1 className="page-title">{nav?.label ?? EXTRA_TITLES[pathname] ?? 'מסך בפיתוח'}</h1>;
 }
 
 /** כפתור אייקון בסרגל העליון: 32x32, אייקון 20px, tooltip ו-aria-label */
@@ -76,7 +79,7 @@ export default function Shell() {
   return (
     <div className="shell">
       <header className="toolbar">
-        <div className="tb-brand"><Brand /></div>
+        <div className="tb-brand"><Link to="/" className="brand-link" aria-label="SEA – למפה" onClick={(e) => { if (pathname === '/') e.preventDefault(); }}><Brand /></Link></div>
         <PageTitle />
         {/* חיפוש מתקדם (שלבים 7א-7ב): גלובלי, בין שם המסך לשעון; הכפתור בלבד */}
         <AdvancedSearchButton onClick={() => { /* TODO: לפתוח את drawer החיפוש המתקדם (מחוץ לתכולת שלב 7ב) */ }} />

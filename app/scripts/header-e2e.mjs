@@ -20,7 +20,7 @@ const shot = (name) => page.screenshot({ path: `${OUT}/${name}.png`, clip: { x: 
 const open = async (path, w) => { await page.setViewport({ width: w, height: 768 }); await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle0' }); await page.waitForSelector('.toolbar .tb-adv'); await sleep(400); };
 const info = () => page.evaluate(() => {
   const b = document.querySelector('.tb-adv'); const r = b.getBoundingClientRect(); const cs = getComputedStyle(b);
-  const title = (document.querySelector('.page-title') ?? document.querySelector('.breadcrumb')).getBoundingClientRect();
+  const title = (document.querySelector('.page-title') ?? document.querySelector('.breadcrumb') ?? document.querySelector('.tb-brand')).getBoundingClientRect(); // במפה אין כותרת גלויה: המיקום נמדד מול הלוגו
   const clock = document.querySelector('.clock').getBoundingClientRect(); const icons = document.querySelector('.tb-icons').getBoundingClientRect();
   const tb = document.querySelector('.toolbar');
   return {

@@ -155,7 +155,13 @@
 .tm-row .mt-readout-label { white-space: nowrap; }
 .tm-speed .mt-field { height: var(--control-h); font-size: var(--fs-lg); font-weight: 600; }
 .tm-row:not(.one) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
-.tm-places { display: grid; gap: var(--space-2); font-size: var(--fs-sm); }
+.tm-places { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: var(--space-3); row-gap: var(--space-1); font-size: var(--fs-sm); }
+.tm-prow { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: var(--control-h-sm); }
+.tm-prow-label { color: var(--text-secondary); }
+.tm-prow-val { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); text-align: end; }
+.tm-prow-hint { color: var(--text-secondary); }
+.tm-prow-btns { display: flex; align-items: center; }
+.tm-prow.editing .search { grid-column: 2 / -1; }
 .tm-keys { margin: 0; }
 .tm-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
 .tm-row .mt-field { width: 100%; min-width: 0; }

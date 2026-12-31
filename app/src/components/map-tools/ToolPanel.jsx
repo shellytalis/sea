@@ -314,6 +314,7 @@ export function ProximityPanel({ meta, targets, colors, all, radii, anyOn, unit,
 function TimeAnswer({ eta, hours, distance, valid }) {
   return (
     <div className="mt-answer">
+      <span className="mt-readout-label">{valid ? 'זמן הגעה משוער' : 'מרחק'}</span>
       <div className="mt-answer-eta">
         {valid ? <Num>{eta}</Num> : <Ltr className="mt-val"><span className="num">{distance.value}</span><span className="mt-readout-unit">{distance.unit}</span></Ltr>}
       </div>
@@ -323,8 +324,11 @@ function TimeAnswer({ eta, hours, distance, valid }) {
 }
 
 /** שדה חיפוש אחד למוצא ויעד: כלים ונמלים בקבוצות. מציג את הבחירה (נבחרת בהתמקדות), והקלדה מחליפה אותה */
-function PlaceField({ label, placeholder, name, vessels, onPick, onClear }) {
+function PlaceField({ label, hint, name, vessels, onPick, onClear }) {
   const [q, setQ] = useState(null);
+  const [editing, setEditing] = useState(false);
+  const box = useRef(null);
+  useEffect(() => { if (editing) box.current?.querySelector('input')?.focus(); }, [editing]);
   const s = (q ?? '').trim().toLowerCase();
   const vs = s ? vessels.filter((v) => v.name.toLowerCase().includes(s) || v.imo.includes(s) || v.mmsi.includes(s)).slice(0, 6) : [];
   const ps = s ? searchPorts(s).slice(0, 6) : [];
@@ -332,16 +336,29 @@ function PlaceField({ label, placeholder, name, vessels, onPick, onClear }) {
     { id: 'vessels', label: 'כלים', items: vs.map((v) => ({ key: v.id, text: v.name, raw: { kind: 'vessel', v }, render: () => <span className="search-hit"><Ltr className="cell-name">{v.name}</Ltr><Mono className="sub grow">{v.imo}</Mono></span> })) },
     { id: 'ports', label: 'נמלים', items: ps.map((p) => ({ key: p.id, text: p.name, raw: { kind: 'port', p }, render: () => <span className="search-hit"><Ltr className="cell-name">{p.name}</Ltr><span className="sub grow">{p.country}</span></span> })) },
   ];
-  const choose = (it) => { setQ(null); onPick(it.raw); };
-  return (
-    <div className="mt-readout">
-      <span className="mt-readout-label">{label}</span>
-      <div className="search mt-port-search" onFocusCapture={(e) => e.target.select?.()} onBlurCapture={() => setQ(null)}>
-        <Search size={16} aria-hidden="true" />
-        <Combobox value={q ?? name} onChange={setQ} ariaLabel={label} placeholder={placeholder} inputDir="auto" inputClassName="" emptyText="לא נמצאו כלים או נמלים" groups={groups}
-          onSelect={choose} onEnter={() => { const f = groups[0].items[0] ?? groups[1].items[0]; if (f) choose(f); }} />
-        {onClear && name && <Button variant="icon" size="sm" aria-label={`נקה ${label}`} onClick={() => { setQ(null); onClear(); }}><X size={16} aria-hidden="true" /></Button>}
+  const stop = () => { setQ(null); setEditing(false); };
+  const choose = (it) => { stop(); onPick(it.raw); };
+  // שורת מצב: תווית, ערך או הנחיה, ובקצה × (עם ערך) ואייקון חיפוש. החיפוש הופך את השורה לשדה; בחירה, Esc או יציאה מחזירים לשורה
+  if (editing) {
+    return (
+      <div className="tm-prow editing" ref={box}>
+        <span className="tm-prow-label">{label}</span>
+        <div className="search mt-port-search" onFocusCapture={(e) => e.target.select?.()} onBlurCapture={stop}>
+          <Search size={16} aria-hidden="true" />
+          <Combobox value={q ?? ''} onChange={setQ} ariaLabel={label} placeholder="חפש כלי או נמל" inputDir="auto" inputClassName="" emptyText="לא נמצאו כלים או נמלים" groups={groups}
+            onSelect={choose} onEnter={() => { const f = groups[0].items[0] ?? groups[1].items[0]; if (f) choose(f); }} />
+        </div>
       </div>
+    );
+  }
+  return (
+    <div className="tm-prow">
+      <span className="tm-prow-label">{label}</span>
+      {name ? <Ltr className="tm-prow-val">{name}</Ltr> : <span className="tm-prow-hint">{hint}</span>}
+      <span className="tm-prow-btns">
+        {onClear && name && <Button variant="icon" size="sm" aria-label={`נקה ${label}`} onClick={() => { setQ(null); onClear(); }}><X size={16} aria-hidden="true" /></Button>}
+        <Button variant="icon" size="sm" aria-label="חיפוש כלי או נמל" onClick={() => setEditing(true)}><Search size={16} aria-hidden="true" /></Button>
+      </span>
     </div>
   );
 }
@@ -437,10 +454,9 @@ function PrimaryAction({ time }) {
 
 /** קלט חישוב זמנים (שלבים 13, 13ב, 13ד, 13ו): מוצא ויעד, יציאה, מהירות (או טבלת מהירויות לכלי), וכפתור ראשי לפי המצב */
 function TimeSetup({ time, knots, onSpeed, answer }) {
-  const ph = 'חפש כלי או נמל, או לחץ במפה';
   const isVessel = !!time.speedStats;
-  const origin = <PlaceField label="מוצא" onClear={time.onClearOrigin} placeholder={ph} name={time.originName} vessels={time.vessels} onPick={time.onPickOrigin} />;
-  const dest = <PlaceField label="יעד" onClear={time.onClearDest} placeholder="חפש כלי או נמל, או לחיצה כפולה במפה" name={time.destName} vessels={time.vessels} onPick={time.onPickDest} />;
+  const origin = <PlaceField label="מוצא" onClear={time.onClearOrigin} hint="לחץ במפה" name={time.originName} vessels={time.vessels} onPick={time.onPickOrigin} />;
+  const dest = <PlaceField label="יעד" onClear={time.onClearDest} hint="לחיצה כפולה במפה" name={time.destName} vessels={time.vessels} onPick={time.onPickDest} />;
   // שלד אחד בכל המצבים: אזור ראשי (מהירות ויציאה), אזור משני (מוצא ויעד), ואז הכפתור או התשובה
   return (
     <>

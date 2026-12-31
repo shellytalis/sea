@@ -1,12 +1,11 @@
 import { useEffect, useId, useRef } from 'react';
-import { X } from 'lucide-react';
-import Button from './Button';
 
 /**
  * דיאלוג מודאלי: Esc סוגר, Tab לא בורח החוצה, והפוקוס חוזר לפותח.
- * footer: הפעולה המאשרת ראשונה (מימין ב-RTL) והביטול אחריה (משמאל).
+ * footer: הפעולה המאשרת ראשונה (מימין ב-RTL) והביטול אחריה (משמאל). בלי X: סוגרים ב"ביטול" או ב-Esc.
+ * dirty: יש שינויים שלא נשמרו; לחיצה על הרקע לא סוגרת (Esc ו"ביטול" כן).
  */
-export default function Dialog({ title, onClose, children, footer, className = '', hideClose = false }) {
+export default function Dialog({ title, onClose, children, footer, className = '', dirty = false }) {
   const id = useId();
   const box = useRef(null);
   const closeRef = useRef(onClose);
@@ -28,11 +27,10 @@ export default function Dialog({ title, onClose, children, footer, className = '
     return () => { document.removeEventListener('keydown', key); opener?.focus?.(); };
   }, []);
   return (
-    <div className="ui-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="ui-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget && !dirty) onClose(); }}>
       <div className={`ui-dialog ${className}`.trim()} role="dialog" aria-modal="true" aria-labelledby={id} ref={box}>
         <header>
           <h2 id={id}>{title}</h2>
-          {!hideClose && <Button variant="icon" onClick={onClose} aria-label="סגור"><X size={16} aria-hidden="true" /></Button>}
         </header>
         <div className="ui-dialog-body">{children}</div>
         {footer && <footer>{footer}</footer>}

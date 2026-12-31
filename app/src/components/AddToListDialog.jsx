@@ -3,6 +3,7 @@ import { CircleCheck } from "lucide-react";
 import { sortedFolders } from "../lists/model";
 import { useLists } from "../state/lists";
 import Dialog from "../ui/Dialog";
+import FormDialog from "../ui/FormDialog";
 import Button from "../ui/Button";
 import { TextField } from "../ui/Fields";
 /**
@@ -20,17 +21,18 @@ export default function AddToListDialog({ vessel, onClose }) {
     if (l && store.addVessel(sel, vessel.id).ok) setDone(l.name);
   };
   if (done) {
-    return <Dialog title="הוספה לרשימה" onClose={onClose} footer={<Button variant="primary" onClick={onClose}>סגור</Button>}>
+    return <Dialog title="הוספה לרשימה" onClose={onClose} footer={<Button variant="primary" onClick={onClose}>סגירה</Button>}>
         <p className="ui-success" role="status"><CircleCheck size={16} aria-hidden="true" />הכלי נוסף לרשימה "{done}"</p>
       </Dialog>;
   }
-  return <Dialog title="הוספה לרשימה" onClose={onClose} footer={<>
-        <Button variant="primary" disabled={!sel} onClick={add}>הוסף</Button>
-        <Button onClick={onClose}>ביטול</Button>
-      </>}>
+  if (groups.length === 0) {
+    return <Dialog title="הוספה לרשימה" onClose={onClose} footer={<Button variant="primary" onClick={onClose}>סגירה</Button>}>
+        <span className="ui-hint">אין רשימות. צור רשימה בדף "רשימות".</span>
+      </Dialog>;
+  }
+  return <FormDialog title="הוספה לרשימה" submitLabel="הוספה" onSubmit={add} onClose={onClose} canSubmit={!!sel} dirty={!!sel || note !== ""}>
       <fieldset className="ui-checks">
         <legend>בחר רשימה</legend>
-        {groups.length === 0 && <span className="ui-hint">אין רשימות. צור רשימה בדף "רשימות".</span>}
         {groups.map(({ folder, lists }) => (
           <div key={folder.id} role="group" aria-label={`תיקייה ${folder.name}`} className="ui-check-group">
             <div className="ui-check-group-label" aria-hidden="true">{folder.name}</div>
@@ -45,5 +47,5 @@ export default function AddToListDialog({ vessel, onClose }) {
         ))}
       </fieldset>
       <TextField label="הערה (אופציונלי)" value={note} onChange={(e) => setNote(e.target.value)} />
-    </Dialog>;
+    </FormDialog>;
 }

@@ -338,9 +338,10 @@ await click(p, 'מחיקת תיקייה תיקייה ב'); await wait(500);
 ok(!(await p.$('.ui-dialog')) && !JSON.stringify(await rowNames(p)).includes('תיקייה ב') && /נמחקה/.test(await text(p, '.sr-only[role=status]')), 'מחיקת תיקייה ריקה: בלי אישור, והמחיקה מוכרזת');
 await click(p, 'מחיקת תיקייה מעקב שוטף'); await wait(300);
 {
-  const dl = () => p.evaluate(() => { const d = document.querySelector('.ui-confirm'); if (!d) return null; const bs = [...d.querySelectorAll('footer button')]; const r = (x) => x.getBoundingClientRect(); const dg = d.querySelector('.ui-btn.danger'); const cs = getComputedStyle(dg); return { h: d.querySelector('h2').textContent.trim(), lines: [...d.querySelectorAll('.ui-confirm-line')].map((x) => x.textContent.trim()), foot: bs.map((x) => x.textContent.trim()), order: r(bs[0]).left > r(bs[1]).left, focus: document.activeElement?.textContent.trim(), w: Math.round(r(d).width), bg: cs.backgroundColor, bdi: !!d.querySelector('h2 bdi'), lis: d.querySelectorAll('li').length, svg: d.querySelectorAll('h2 svg, .ui-confirm-line svg').length }; });
+  const dl = () => p.evaluate(() => { const d = document.querySelector('.ui-confirm'); if (!d) return null; const bs = [...d.querySelectorAll('footer button')]; const r = (x) => x.getBoundingClientRect(); const dg = d.querySelector('.ui-btn.danger'); const cs = getComputedStyle(dg); return { h: d.querySelector('h2').textContent.trim(), paras: d.querySelectorAll('.ui-confirm-text').length, text: d.querySelector('.ui-confirm-text')?.textContent.trim(), color: getComputedStyle(d.querySelector('.ui-confirm-text')).color === getComputedStyle(d.querySelector('h2')).color, border: getComputedStyle(d.querySelector('footer')).borderTopWidth, foot: bs.map((x) => x.textContent.trim()), order: r(bs[0]).left > r(bs[1]).left, focus: document.activeElement?.textContent.trim(), w: Math.round(r(d).width), bg: cs.backgroundColor, bdi: !!d.querySelector('h2 bdi'), lis: d.querySelectorAll('li').length, svg: d.querySelectorAll('h2 svg, .ui-confirm-text svg').length }; });
   const f = await dl();
-  ok(f.h === 'למחוק את התיקייה ״מעקב שוטף״?' && f.bdi && f.lines.join('|') === 'התיקייה ו-2 הרשימות שבה יימחקו.|הכלים עצמם לא יימחקו.|אי אפשר לשחזר את המחיקה.' && f.lis === 0 && f.svg === 0, 'ConfirmDialog תיקייה: כותרת עם bdi, שורות תוצאה, אי אפשר לשחזר, בלי תבליטים ואייקון');
+  ok(f.h === 'למחוק את התיקייה ״מעקב שוטף״?' && f.bdi && f.paras === 1 && f.text === 'התיקייה ו-2 הרשימות שבה יימחקו. הכלים עצמם לא יימחקו. אי אפשר לשחזר את המחיקה.' && f.color && f.lis === 0 && f.svg === 0, 'ConfirmDialog תיקייה: כותרת עם bdi, פסקה אחת ברצף בצבע ראשי, בלי תבליטים ואייקון');
+  ok(f.border === '0px', 'Dialog: אין קו הפרדה מעל ה-footer');
   ok(f.foot.join('/') === 'מחיקה/ביטול' && f.order && f.w <= 440 && f.bg !== 'rgba(0, 0, 0, 0)', 'ConfirmDialog: "מחיקה" בצד ההתחלה (ימין) לפני "ביטול", כפתור danger, רוחב עד 440');
   ok(f.focus === 'ביטול', 'ConfirmDialog: פוקוס התחלתי על "ביטול"');
   await p.keyboard.press('Enter'); await wait(300);
@@ -451,7 +452,10 @@ const grp = await p.$$eval('.ui-dialog .ui-check-group-label', (g) => g.map((x) 
 ok(grp.join() === 'חקירות,מעקב שוטף', `AddToListDialog: רשימות מקובצות לפי תיקייה, בלי תיקיות ריקות (${grp.join(', ')})`);
 await p.evaluate(() => { document.querySelector('.ui-dialog input[type=radio]:not(:disabled)')?.click(); });
 const chosen = await p.evaluate(() => document.querySelector('.ui-dialog input[type=radio]:checked')?.closest('label')?.textContent.trim());
-await click(p, 'הוסף'); await wait(300);
+ok(!(await p.$('.ui-dialog header button')) && (await p.$$eval('.ui-dialog footer button', (b) => b.map((x) => x.textContent.trim()).join('/'))) === 'הוספה/ביטול', 'AddToListDialog: אין X, footer הוספה/ביטול');
+await p.mouse.click(5, 5); await wait(250);
+ok(!!(await p.$('.ui-dialog')), 'Dialog dirty: לחיצה על הרקע לא סוגרת כשיש בחירה');
+await p.evaluate(() => document.querySelector('.ui-dialog input[type=radio]:checked').focus()); await p.keyboard.press('Enter'); await wait(300);
 ok(/נוסף לרשימה/.test(await text(p, '.ui-dialog [role=status]')), `AddToListDialog מוסיף (${chosen})`);
 await p.evaluate(() => { history.pushState({}, '', '/lists?folder=f2'); dispatchEvent(new PopStateEvent('popstate')); });
 await wait(600);

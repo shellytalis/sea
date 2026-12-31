@@ -177,7 +177,7 @@
 .ui-dialog > header { display: flex; align-items: center; justify-content: space-between; padding: var(--space-4) var(--space-5) var(--space-2); }
 .ui-dialog h2 { margin: 0; font-size: var(--fs-lg); line-height: var(--lh-lg); }
 .ui-dialog-body { padding: var(--space-2) var(--space-5) var(--space-4); display: grid; gap: var(--space-5); overflow: auto; }
-.ui-dialog > footer { padding: var(--space-4) var(--space-5); border-top: 1px solid var(--border); display: flex; justify-content: flex-start; gap: var(--space-2); }
+.ui-dialog > footer { padding: var(--space-4) var(--space-5); display: flex; justify-content: flex-start; gap: var(--space-2); }
 .ui-success { display: flex; align-items: center; gap: var(--space-2); margin: 0; color: var(--sev-low); font-weight: 600; }
 
 /* ===== דף חיפוש חברות ===== */
@@ -365,6 +365,5 @@
 .ui-confirm > header { display: block; }
 .ui-confirm h2 { width: 100%; font-size: var(--fs-lg); font-weight: 600; overflow-wrap: anywhere; }
 .ui-confirm .ui-dialog-body { gap: 0; }
-.ui-confirm-line { margin: 0; color: var(--text-secondary); }
-.ui-confirm-line.first { color: var(--text-primary); }
-.ui-confirm-line.last { margin-block-start: var(--space-3); }
+.ui-confirm-text { margin: 0; color: var(--text-primary); font-weight: 400; }
+.ui-form { display: grid; gap: var(--space-5); }

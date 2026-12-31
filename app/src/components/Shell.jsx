@@ -80,9 +80,10 @@ export default function Shell() {
     <div className="shell">
       <header className="toolbar">
         <div className="tb-brand"><Link to="/" className="brand-link" aria-label="SEA – למפה" onClick={(e) => { if (pathname === '/') e.preventDefault(); }}><Brand /></Link></div>
-        <PageTitle />
-        {/* חיפוש מתקדם (שלבים 7א-7ב): גלובלי, בין שם המסך לשעון; הכפתור בלבד */}
+        {/* חיפוש מתקדם (שלבים 7א-7ב, 14ד): גלובלי, צמוד ללוגו; אחריו קו וכותרת הדף (במפה אין כותרת ואין קו) */}
         <AdvancedSearchButton onClick={() => { /* TODO: לפתוח את drawer החיפוש המתקדם (מחוץ לתכולת שלב 7ב) */ }} />
+        {pathname !== '/' && <span className="tb-sep" aria-hidden="true" />}
+        <PageTitle />
         <div className="tb-spacer" />
         <div className="tb-end">
           <Clock />

@@ -20,13 +20,13 @@ const shot = (name) => page.screenshot({ path: `${OUT}/${name}.png`, clip: { x: 
 const open = async (path, w) => { await page.setViewport({ width: w, height: 768 }); await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle0' }); await page.waitForSelector('.toolbar .tb-adv'); await sleep(400); };
 const info = () => page.evaluate(() => {
   const b = document.querySelector('.tb-adv'); const r = b.getBoundingClientRect(); const cs = getComputedStyle(b);
-  const title = (document.querySelector('.page-title') ?? document.querySelector('.breadcrumb') ?? document.querySelector('.tb-brand')).getBoundingClientRect(); // במפה אין כותרת גלויה: המיקום נמדד מול הלוגו
+  const title = (document.querySelector('.page-title') ?? document.querySelector('.breadcrumb'))?.getBoundingClientRect(); // במפה אין כותרת גלויה
   const clock = document.querySelector('.clock').getBoundingClientRect(); const icons = document.querySelector('.tb-icons').getBoundingClientRect();
   const tb = document.querySelector('.toolbar'); const tbr = tb.getBoundingClientRect();
   return {
     text: b.textContent.trim(), label: b.getAttribute('aria-label'), popup: b.getAttribute('aria-haspopup'), tag: b.tagName,
     pressed: b.getAttribute('aria-pressed'), expanded: b.getAttribute('aria-expanded'), active: b.classList.contains('active'),
-    h: Math.round(r.height), w: Math.round(r.width), l: r.left, r: r.right, titleL: title.left, clockR: clock.right, iconsR: icons.right,
+    h: Math.round(r.height), w: Math.round(r.width), l: r.left, r: r.right, titleR: title ? title.right : null, brandL: document.querySelector('.tb-brand').getBoundingClientRect().left, clockR: clock.right, iconsR: icons.right,
     border: cs.borderTopWidth + ' ' + cs.borderTopColor, bg: cs.backgroundColor, svg: b.querySelector('svg')?.getAttribute('class'),
     iconLabels: [...document.querySelectorAll('.tb-icons button')].map((x) => x.getAttribute('aria-label')),
     iconSvgs: [...document.querySelectorAll('.tb-icons svg')].map((x) => x.getAttribute('class')),
@@ -45,8 +45,7 @@ assert.equal(i.h, 32, 'גובה כמו רכיבי הכותרת');
 assert.match(i.svg, /advanced-search/);
 assert.equal(i.bg, 'rgba(0, 0, 0, 0)', 'בלי מילוי');
 assert.ok(i.border.startsWith('1px') || i.border.startsWith('0.6'), `מסגרת דקה: ${i.border}`);
-assert.ok(i.r < i.titleL && i.l > i.clockR, `מיקום בין שם המסך לשעון: ${JSON.stringify(i)}`);
-assert.ok(Math.abs((i.l + i.r) / 2 - i.tbMid) <= 1, 'הכפתור ממורכז ביחס לרוחב הסרגל');
+assert.ok(i.r <= i.brandL && i.l > i.clockR && i.titleR == null, `הכפתור צמוד ללוגו, במפה בלי כותרת: ${JSON.stringify(i)}`);
 assert.deepEqual(i.iconLabels, ['ספר טלפונים', "צ'אט תמיכה", 'התראות', 'מצב בהיר'], 'שורת האייקונים בלי חיפוש');
 assert.ok(i.iconSvgs.every((c) => !/sliders/.test(c)), 'נשאר אייקון סליידרים');
 assert.ok(i.sepBeforeGreeting && !i.overflow && i.tbH === 56, JSON.stringify(i));
@@ -109,7 +108,7 @@ for (const path of ['/companies', '/ports', '/tracking', '/models', '/ai-models'
   await open(path, 1366);
   const x = await info();
   assert.equal(x.text, 'חיפוש מתקדם', path);
-  assert.ok(x.r < x.titleL && x.l > x.clockR && !x.overflow, `${path}: ${JSON.stringify(x)}`);
+  assert.ok(x.r <= x.brandL && x.titleR <= x.l && x.l > x.clockR && !x.overflow, `${path}: ${JSON.stringify(x)}`);
 }
 await shot('header-1366-entity-page');
 
@@ -118,7 +117,7 @@ for (const w of [1199, 1100, 1024]) {
   await open('/', w);
   const n = await info();
   assert.deepEqual([n.text, n.label, n.popup, n.w, n.h], ['', 'חיפוש מתקדם', 'dialog', 32, 32], `${w}: ${JSON.stringify(n)}`);
-  assert.ok(!n.overflow && n.clockLines <= 40 && n.r < n.titleL && n.l > n.clockR, `${w}: ${JSON.stringify(n)}`);
+  assert.ok(!n.overflow && n.clockLines <= 40 && n.r <= n.brandL && (n.titleR == null || n.titleR <= n.l) && n.l > n.clockR, `${w}: ${JSON.stringify(n)}`);
   if (w === 1100) {
     await page.hover('.tb-adv'); await sleep(350);
     assert.equal(await page.$eval('.toolbar .ui-tip [role=tooltip]', (e) => e.textContent), 'חיפוש מתקדם');

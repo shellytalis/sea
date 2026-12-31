@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { CalendarClock, Check, ChevronDown, Copy, Eye, EyeOff, Info, Search, Trash2, X } from 'lucide-react';
+import { CalendarClock, Check, ChevronDown, Copy, Eye, EyeOff, Info, MousePointerClick, Search, Trash2, X } from 'lucide-react';
 import Combobox from '../../ui/Combobox';
 import Popover from '../../ui/Popover';
 import { searchPorts } from '../../data/ports';
@@ -324,9 +324,10 @@ function TimeAnswer({ eta, hours, distance, valid }) {
 }
 
 /** שדה חיפוש אחד למוצא ויעד: כלים ונמלים בקבוצות. מציג את הבחירה (נבחרת בהתמקדות), והקלדה מחליפה אותה */
-function PlaceField({ label, hint, name, vessels, onPick, onClear }) {
+function PlaceField({ label, hint, name, vessels, onPick, onClear, forceEdit, onCancel }) {
   const [q, setQ] = useState(null);
-  const [editing, setEditing] = useState(false);
+  const [editing0, setEditing] = useState(false);
+  const editing = forceEdit || editing0;
   const box = useRef(null);
   useEffect(() => { if (editing) box.current?.querySelector('input')?.focus(); }, [editing]);
   const s = (q ?? '').trim().toLowerCase();
@@ -336,7 +337,7 @@ function PlaceField({ label, hint, name, vessels, onPick, onClear }) {
     { id: 'vessels', label: 'כלים', items: vs.map((v) => ({ key: v.id, text: v.name, raw: { kind: 'vessel', v }, render: () => <span className="search-hit"><Ltr className="cell-name">{v.name}</Ltr><Mono className="sub grow">{v.imo}</Mono></span> })) },
     { id: 'ports', label: 'נמלים', items: ps.map((p) => ({ key: p.id, text: p.name, raw: { kind: 'port', p }, render: () => <span className="search-hit"><Ltr className="cell-name">{p.name}</Ltr><span className="sub grow">{p.country}</span></span> })) },
   ];
-  const stop = () => { setQ(null); setEditing(false); };
+  const stop = () => { setQ(null); setEditing(false); onCancel?.(); };
   const choose = (it) => { stop(); onPick(it.raw); };
   // שורת מצב: תווית, ערך או הנחיה, ובקצה × (עם ערך) ואייקון חיפוש. החיפוש הופך את השורה לשדה; בחירה, Esc או יציאה מחזירים לשורה
   if (editing) {
@@ -452,6 +453,19 @@ function PrimaryAction({ time }) {
   return <Button className="tm-primary" onClick={time.onNewRoute}>מסלול חדש</Button>;
 }
 
+/** מצב ריק (כניסה מסרגל המפה, בלי מוצא ובלי נקודות): הנחיה גדולה במקום שורות מוצא ויעד; הכפתור פותח את חיפוש המוצא במקומה */
+function EmptyStart({ time }) {
+  const [searching, setSearching] = useState(false);
+  if (searching) return <div className="tm-places"><PlaceField label="מוצא" forceEdit vessels={time.vessels} onPick={time.onPickOrigin} onCancel={() => setSearching(false)} /></div>;
+  return (
+    <div className="tm-empty">
+      <MousePointerClick size={24} aria-hidden="true" />
+      <span className="tm-empty-text">לחץ במפה כדי להתחיל</span>
+      <Button size="sm" icon={<Search size={16} aria-hidden="true" />} onClick={() => setSearching(true)}>או חפש כלי או נמל</Button>
+    </div>
+  );
+}
+
 /** קלט חישוב זמנים (שלבים 13, 13ב, 13ד, 13ו): מוצא ויעד, יציאה, מהירות (או טבלת מהירויות לכלי), וכפתור ראשי לפי המצב */
 function TimeSetup({ time, knots, onSpeed, answer }) {
   const isVessel = !!time.speedStats;
@@ -462,7 +476,7 @@ function TimeSetup({ time, knots, onSpeed, answer }) {
     <>
       {isVessel && <SpeedTable key={time.vesselId} time={time} onSpeed={onSpeed} />}
       <DepartSpeed time={time} knots={knots} onSpeed={onSpeed} hideSpeed={isVessel} autoFocusSpeed={!isVessel} />
-      <div className="tm-places">{origin}{dest}</div>
+      {time.phase === 'draw' && !time.originName && !time.destName && !isVessel ? <EmptyStart time={time} /> : <div className="tm-places">{origin}{dest}</div>}
       {time.phase === 'result' && answer}
       <PrimaryAction time={time} />
     </>
